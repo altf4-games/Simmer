@@ -70,10 +70,10 @@ export class TickView {
     const began = this.clockNow();
     let stage = 'asking the model';
     const verb = SIMMER_VERBS[tick % SIMMER_VERBS.length]!;
-    this.start(
-      () =>
-        `  ${spinnerFrame(t, this.frame)} ${t.brand(`${verb}…`)} ${t.bold(story)} ${title} ${t.muted(`· ${short(model)} · ${rung.replace(/_/g, ' ')} · ${stage} ${duration(this.clockNow() - began)}`)}`,
-    );
+    this.start(() => {
+      const doing = stage === 'asking the model' ? `asking ${short(model)}` : stage;
+      return `  ${spinnerFrame(t, this.frame)} ${t.brand(`${verb}…`)} ${t.bold(story)} ${doing} ${t.muted(`(${duration(this.clockNow() - began)})`)} ${t.muted(`· ${title} · ${rung.replace(/_/g, ' ')}`)}`;
+    });
     return (s: string) => {
       stage = s;
     };

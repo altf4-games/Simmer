@@ -140,9 +140,19 @@ async function loop(
 
 /** "tpm has no headroom until 2026-…Z" -> "tpm has no headroom": the countdown shows the time. */
 function waitReason(reason: string | null | undefined): string {
+  const words: Record<string, string> = {
+    tpm: 'per-minute token limit',
+    rpm: 'per-minute request limit',
+    tpd: 'daily token limit',
+    rpd: 'daily request limit',
+  };
   return (reason ?? 'every usable model is resting')
     .replace(/\s*until \d{4}-\S+/g, '')
-    .replace(/^sleeping:?\s*/, '');
+    .replace(/^sleeping:?\s*/, '')
+    .replace(
+      /\b(tpm|rpm|tpd|rpd) has no headroom\b/g,
+      (_m, k: string) => `the ${words[k]} is used up`,
+    );
 }
 
 function keepRecentRuns(dir: string, keep: number): void {

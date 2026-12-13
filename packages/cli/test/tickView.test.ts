@@ -53,7 +53,7 @@ describe('run --local view', () => {
     v.result('S05: tests failed (1)', now, 'groq/qwen/qwen3.8-27b');
     v.close();
     const plain = stripAnsi(out.text());
-    expect(plain).toContain('S05 Flags · qwen3.8-27b · first · asking the model');
+    expect(plain).toContain('S05 asking qwen3.8-27b (0s) · Flags · first');
     expect(plain).toContain('✗ 23:00  S05: tests failed (1)  qwen3.8-27b');
     expect(out.text()).toContain('\x1b[?25h'); // cursor restored
   });
