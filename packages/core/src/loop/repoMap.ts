@@ -38,7 +38,24 @@ export function repoMap(files: { path: string; content: string }[], maxChars = 1
     const line = `${f.path}${exports.length ? `  exports ${exports.join('; ')}` : ''}${imports.length ? `  imports ${imports.join(', ')}` : ''}`;
     out.push(line);
   }
+  // Two files with one module name (src/cli.js and src/cli.ts) confuse every model: an import of
+  // './cli.js' loads the .js file while the model keeps editing the .ts one.
+  const byBase = new Map<string, string[]>();
+  for (const f of src) {
+    const key = f.path.replace(/\.[cm]?[jt]sx?$/, '');
+    byBase.set(key, [...(byBase.get(key) ?? []), f.path]);
+  }
+  const dupes = [...byBase.values()].filter((v) => v.length > 1);
   let text = out.join('\n');
+  if (dupes.length) {
+    text =
+      dupes
+        .map(
+          (d) =>
+            `NOTE: ${d.join(' and ')} are the same module in two languages. Imports resolve to the .js file first. Delete one of them (DELETE FILE) and keep the other.`,
+        )
+        .join('\n') + `\n${text}`;
+  }
   if (text.length > maxChars) text = `${text.slice(0, maxChars).replace(/\n[^\n]*$/, '')}\n…`;
   return text;
 }

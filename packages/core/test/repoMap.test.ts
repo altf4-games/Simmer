@@ -22,6 +22,14 @@ describe('repo map', () => {
     );
   });
 
+  it('calls out one module written in two languages', () => {
+    const m = repoMap([
+      { path: 'src/cli.js', content: 'export function run() {}' },
+      { path: 'src/cli.ts', content: 'export function run(): void {}' },
+    ]);
+    expect(m.split('\n')[0]).toMatch(/^NOTE: src\/cli\.js and src\/cli\.ts are the same module/);
+  });
+
   it('is capped', () => {
     const files = Array.from({ length: 200 }, (_, i) => ({
       path: `src/m${i}.ts`,
