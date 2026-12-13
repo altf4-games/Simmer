@@ -207,7 +207,8 @@ describe('calibration on replayed runs', () => {
         for (let k = 0; k < rungs.length; k++) {
           if (attemptsSeen === 10 && !snapshot)
             snapshot = { stories: structuredClone(all), now: t, left, reset };
-          const need = logNormal(world, trueTokens, trueSigma);
+          // One request can never exceed a day's allowance (it would be refused as too large).
+          const need = Math.min(logNormal(world, trueTokens, trueSigma), capacityPerDay * 0.9);
           while (left < need) {
             t = Math.max(t, reset);
             reset = t + DAY;

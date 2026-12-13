@@ -44,3 +44,11 @@ can. Until then `ci.yml` is manual-only (so each push does not produce a failed 
 and all checks run locally before each push: `pnpm lint && pnpm typecheck && pnpm test &&
 pnpm check:pins && pnpm scan:keys`. The Phase 0 hosted-runner checks (`phase0-docker`,
 `phase0-chain`) are written and waiting; their results are still **unverified**.
+
+## 2026-12-13: Estimator calibration result
+
+On synthetic replays (a different "true" world per replay: tokens per attempt, spread, pass rate,
+daily capacity and story count all drawn at random), the P80 finish contained the actual finish in
+83% to 93% of 60 replays for each of five seeds, after 10 observed attempts. This meets the CLAUDE.md
+§8 bar on synthetic data only. Real overnight runs must be replayed the same way once they exist;
+every large miss becomes a fixture.
