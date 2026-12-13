@@ -5,8 +5,10 @@ import {
   redactKeys,
   scanForKeys,
   SHIPPED_REGISTRY,
+  type Story,
 } from '@simmer/core';
 import { artifactPath, Decision, GenerateOut } from '../artifacts.ts';
+import { runClaudeLocal } from '../claudeLocal.ts';
 import { loadWorkspace, readJson, readText, writeJson } from '../files.ts';
 import { callModel } from '../proxy.ts';
 import { repoFiles } from '../repoView.ts';
@@ -27,6 +29,8 @@ export interface GenerateInput {
   registryText?: string;
   /** Non-secret environment (e.g. CLOUDFLARE_ACCOUNT_ID for URL substitution). */
   env?: Record<string, string | undefined>;
+  /** Substitute for the Claude Code runner (tests). */
+  runClaude?: typeof runClaudeLocal;
 }
 
 export async function runGenerate(input: GenerateInput): Promise<GenerateOut> {
@@ -40,6 +44,10 @@ export async function runGenerate(input: GenerateInput): Promise<GenerateOut> {
   const story = ws.stories?.stories.find((s) => s.id === decision.story);
   const ref = findModel(ws.registry, decision.model);
   if (!story || !ref) throw new Error(`unknown story ${decision.story} or model ${decision.model}`);
+
+  if (ref.provider.kind === 'agent_subscription') {
+    return writeOut(input, claudeAttempt(input, ws, story, decision, ref.model.id));
+  }
 
   const acceptance = story.acceptance.map((p) => ({
     path: p,
@@ -91,6 +99,10 @@ export async function runGenerate(input: GenerateInput): Promise<GenerateOut> {
     at: new Date(input.now).toISOString(),
   });
 
+  return writeOut(input, result);
+}
+
+function writeOut(input: GenerateInput, result: GenerateOut): GenerateOut {
   // Last line of defence before the artifact leaves this job: never upload our own key.
   const serialized = JSON.stringify(result);
   if (scanForKeys(serialized, { knownSecrets: [input.key] }).length > 0) {
@@ -104,4 +116,81 @@ export async function runGenerate(input: GenerateInput): Promise<GenerateOut> {
   }
   writeJson(artifactPath(input.outDir, 'generate'), result);
   return result;
+}
+
+/** Mode B: the user's own Claude Code, on their own machine. Never inside GitHub Actions. */
+function claudeAttempt(
+  input: GenerateInput,
+  ws: ReturnType<typeof loadWorkspace>,
+  story: Story,
+  decision: Decision,
+  model: string,
+): GenerateOut {
+  const base = {
+    run_id: decision.run_id,
+    story: story.id,
+    model: decision.model ?? `claude-code/${model}`,
+    rung: decision.rung ?? 'first',
+    headers: {},
+    body_excerpt: '',
+    usage: null,
+    usd: 0,
+    reservation: null,
+    prompt_tokens: 0,
+    included_files: [],
+    at: new Date(input.now).toISOString(),
+  };
+  if (input.env?.GITHUB_ACTIONS === 'true' || ws.config.claude.mode !== 'local') {
+    return GenerateOut.parse({
+      ...base,
+      refused: 'claude.mode local runs only with `simmer run --local`',
+      status: 0,
+      text: null,
+      error: null,
+    });
+  }
+  const last = [...story.attempts].reverse().find((a) => a.failure_excerpt);
+  const prompt = [
+    `Implement this story in the current repository so that its acceptance tests pass.`,
+    `Story ${story.id}: ${story.title}`,
+    story.description ? `Details: ${story.description}` : '',
+    `Acceptance tests (read them first; they are frozen and must not be changed): ${story.acceptance.join(', ')}`,
+    `Rules: do not modify anything under tests/acceptance/, .github/, simmer/, or any dotfile. Do not edit lockfiles.`,
+    `New npm packages go in package.json only; they are checked before install. Keep the change small.`,
+    decision.feed_failure && last?.failure_excerpt
+      ? `The previous attempt failed with:\n${last.failure_excerpt}`
+      : '',
+    ws.progress ? `Lessons from earlier stories:\n${ws.progress.slice(-3000)}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  const r = (input.runClaude ?? runClaudeLocal)({
+    workDir: input.workDir,
+    prompt,
+    model,
+    minVersion: ws.config.claude.min_version,
+    timezone: ws.config.schedule.timezone,
+    now: input.now,
+  });
+  if (!r.ok) {
+    return GenerateOut.parse({
+      ...base,
+      refused: null,
+      status: 0,
+      text: null,
+      error: r.error,
+      limit_event: r.limit,
+    });
+  }
+  const note = r.unrepresentable.length
+    ? `\n(Skipped files containing edit markers: ${r.unrepresentable.join(', ')})`
+    : '';
+  return GenerateOut.parse({
+    ...base,
+    refused: null,
+    status: 200,
+    text: r.text + note,
+    error: null,
+    included_files: r.changed,
+  });
 }

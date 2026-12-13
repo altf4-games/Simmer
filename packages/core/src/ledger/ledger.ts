@@ -184,6 +184,19 @@ export function admit(ledger: Ledger, h: ModelHandle, req: RequestShape, now: nu
   }
   const reasons: string[] = [];
   let until = now;
+  if (h.provider.kind === 'agent_subscription') {
+    // Session (5-hour) and weekly limits are observed from limit messages, not counted.
+    const sub = ledger.subscription;
+    for (const [at, what] of [
+      [sub.weekly_exhausted_until, 'weekly limit'],
+      [sub.session_exhausted_until, 'session limit'],
+    ] as const) {
+      if (at && Date.parse(at) > now) {
+        until = Math.max(until, Date.parse(at));
+        reasons.push(`Claude ${what} until ${at}`);
+      }
+    }
+  }
   if (row?.exhausted_until && Date.parse(row.exhausted_until) > now) {
     until = Math.max(until, Date.parse(row.exhausted_until));
     reasons.push(row.exhausted_reason ?? 'rate limited');

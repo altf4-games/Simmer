@@ -12,3 +12,4 @@ export * from './stages/generate.ts';
 export * from './stages/prepare.ts';
 export * from './stages/test.ts';
 export * from './stages/publish.ts';
+export * from './claudeLocal.ts';

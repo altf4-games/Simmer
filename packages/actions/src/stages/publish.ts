@@ -11,6 +11,7 @@ import {
   findLiveStripeKeys,
   findModel,
   formatEstimate,
+  nextProbeAt,
   MEDIA_EXTENSIONS,
   observations,
   appendLesson,
@@ -387,9 +388,11 @@ async function applyAttempt(
       kind: 'actual',
     });
   }
+  if (ref?.provider.kind === 'agent_subscription') state.counters.claude_iterations_tonight += 1;
   if (gen.limit_event) {
     const ev = parseClaudeLimit(gen.limit_event.text, input.now, config.schedule.timezone);
-    const until = ev?.resetAt ?? input.now + 20 * 60_000;
+    // Unparseable reset: probe again in 15 to 30 minutes, with jitter (CLAUDE.md §5b).
+    const until = ev?.resetAt ?? nextProbeAt(input.now, rng);
     if (ev?.scope === 'weekly')
       ledger.subscription.weekly_exhausted_until = new Date(until).toISOString();
     else ledger.subscription.session_exhausted_until = new Date(until).toISOString();

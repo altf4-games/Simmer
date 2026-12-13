@@ -286,3 +286,23 @@ describe('ledger.json round trip', () => {
     expect(r.success).toBe(false);
   });
 });
+
+describe('Claude subscription limits', () => {
+  it('a session or weekly limit blocks admission until its reset; the later one wins', () => {
+    const reg = shippedRegistry();
+    const h = handle(reg, 'claude-code/default');
+    const ledger = emptyLedger();
+    const now = Date.parse('2026-12-13T20:00:00Z');
+    expect(admit(ledger, h, { tokens: 1 }, now).ok).toBe(true);
+    ledger.subscription.session_exhausted_until = '2026-12-13T22:15:00Z';
+    let a = admit(ledger, h, { tokens: 1 }, now);
+    expect(a).toMatchObject({ ok: false, kind: 'wait', until: Date.parse('2026-12-13T22:15:00Z') });
+    ledger.subscription.weekly_exhausted_until = '2026-12-15T00:00:00Z';
+    a = admit(ledger, h, { tokens: 1 }, now);
+    expect(a).toMatchObject({ ok: false, until: Date.parse('2026-12-15T00:00:00Z') });
+    // Free-tier models are unaffected by the subscription's state.
+    expect(admit(ledger, handle(reg, 'groq/openai/gpt-oss-120b'), { tokens: 1 }, now).ok).toBe(
+      true,
+    );
+  });
+});

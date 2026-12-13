@@ -36,12 +36,25 @@ export function runPlan(input: PlanInput): Decision {
     // The plan job has no secrets; key presence is passed in as names by the workflow.
     const names = (input.env.SIMMER_KEYS_PRESENT ?? '').split(',').filter(Boolean);
     const present = names.length ? names : keysPresent(ws.registry, input.env);
+    // Mode B (claude.mode local) runs only on the user's own machine. Mode C (actions) is not
+    // implemented in this version (first item on the CLAUDE.md cut list), so inside GitHub Actions
+    // the subscription is never routed.
+    // The per-night Claude iteration cap also takes the subscription out of routing.
+    const inCi = input.env.GITHUB_ACTIONS === 'true';
+    const claudeUsed =
+      ws.state.night_id === night ? ws.state.counters.claude_iterations_tonight : 0;
+    const config =
+      ws.config.claude.mode === 'actions' ||
+      (inCi && ws.config.claude.mode === 'local') ||
+      claudeUsed >= ws.config.claude.max_iterations_per_night
+        ? { ...ws.config, claude: { ...ws.config.claude, mode: 'off' as const } }
+        : ws.config;
     const d = decideTick({
       state: ws.state,
       stories: ws.stories.stories,
       ledger: ws.ledger,
       registry: ws.registry,
-      config: ws.config,
+      config,
       keysPresent: present,
       now: input.now,
     });
