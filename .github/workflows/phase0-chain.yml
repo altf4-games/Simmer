@@ -38,9 +38,10 @@ jobs:
         if: ${{ fromJSON(inputs.tick) < 5 }}
         env:
           GH_TOKEN: ${{ github.token }}
-          NEXT: ${{ fromJSON(inputs.tick) + 1 }}
+          TICK: ${{ inputs.tick }}
           CHAIN: ${{ inputs.chain_id || github.run_id }}
         run: |
+          NEXT=$((TICK + 1))
           gh workflow run phase0-chain.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
             -f tick="$NEXT" -f chain_id="$CHAIN"
           echo "dispatched tick $NEXT" >> "$GITHUB_STEP_SUMMARY"
