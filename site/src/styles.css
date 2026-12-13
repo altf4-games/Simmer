@@ -1,0 +1,387 @@
+/*
+ * The page is one night, 22:00 to 07:00 IST. Each hour is a flat band in the colour of the sky over
+ * a lit city at that hour, with a hard edge where the hour changes. Big hour numerals like a phone
+ * lock screen at 3am; the log itself in a plain monospace.
+ */
+
+:root {
+  --sans: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --morning: #b7c3d6;
+  --morning-ink: #141b29;
+  --morning-dim: #4a5770;
+  --pass: #7fd49b;
+  --fail: #f0a35e;
+  --block: #ff7a6b;
+  --park: #d6b6ff;
+  --wait: #8fb4ff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: #3b2b22;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  font-stretch: 100%;
+  line-height: 1.45;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:focus-visible,
+code:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+/* ---- the night ---- */
+
+.band {
+  background: var(--ground);
+  color: var(--ink);
+  display: grid;
+  grid-template-columns: minmax(9rem, 34vw) minmax(0, 1fr);
+  padding: 0 clamp(1rem, 4vw, 4rem);
+  min-height: 34vh;
+}
+
+.band--empty {
+  min-height: 22vh;
+}
+
+.hour {
+  font-stretch: 62%;
+  font-weight: 140;
+  font-size: clamp(6.5rem, 21vw, 19rem);
+  line-height: 0.82;
+  letter-spacing: -0.02em;
+  padding-top: 0.1em;
+  color: var(--dim);
+  user-select: none;
+  /* The hour stays in view while its events scroll past, like a clock you glance at. */
+  position: sticky;
+  top: 0;
+  align-self: start;
+}
+
+.hour span {
+  font-size: 0.32em;
+  letter-spacing: 0;
+  margin-left: 0.04em;
+  vertical-align: 0.9em;
+  opacity: 0.7;
+}
+
+.band--empty .hour {
+  opacity: 0.55;
+}
+
+.events {
+  padding: 1.6rem 0 2.6rem;
+  border-left: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  padding-left: clamp(1rem, 2.6vw, 2.4rem);
+  max-width: 46rem;
+}
+
+.band--waiting .events {
+  border-left: 1px dashed color-mix(in srgb, var(--wait) 55%, transparent);
+}
+
+.waiting-note {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--dim);
+  margin: 0;
+}
+
+.events ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ev {
+  display: grid;
+  grid-template-columns: 3.6rem minmax(0, 1fr);
+  gap: 0.9rem;
+  padding: 0.65rem 0;
+}
+
+.ev time {
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  padding-top: 0.12rem;
+  color: var(--dim);
+}
+
+.ev-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 520;
+  font-stretch: 88%;
+}
+
+.ev-detail {
+  margin: 0.2rem 0 0;
+  font-size: 0.95rem;
+  color: color-mix(in srgb, var(--ink) 78%, var(--ground));
+}
+
+.tag {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  margin-right: 0.6rem;
+  padding: 0.05rem 0.4rem 0.1rem;
+  border: 1px solid currentColor;
+  vertical-align: 0.12em;
+}
+
+.ev--pass .tag {
+  color: var(--pass);
+}
+.ev--fail .tag {
+  color: var(--fail);
+}
+.ev--block .tag {
+  color: var(--block);
+}
+.ev--park .tag {
+  color: var(--park);
+}
+.ev--wait .tag {
+  color: var(--wait);
+}
+
+.ev--quiet .ev-title {
+  font-weight: 380;
+  color: var(--dim);
+}
+
+.ev--wait .ev-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-stretch: 75%;
+  line-height: 1.15;
+}
+
+.ev--report {
+  padding-top: 1.2rem;
+}
+
+.ev--report .ev-title {
+  font-size: clamp(1.6rem, 3.4vw, 2.6rem);
+  font-weight: 640;
+  font-stretch: 70%;
+  line-height: 1.05;
+  letter-spacing: -0.005em;
+}
+
+.ev--report .tag {
+  display: none;
+}
+
+.ev--report .ev-detail {
+  font-size: 1.05rem;
+  margin-top: 0.7rem;
+}
+
+/* ---- the opening, inside the 22:00 band ---- */
+
+.pitch {
+  padding: 0.8rem 0 1.6rem;
+}
+
+.pitch h1 {
+  margin: 0;
+  font-size: clamp(2rem, 4.6vw, 3.9rem);
+  font-weight: 700;
+  font-stretch: 66%;
+  line-height: 0.98;
+  letter-spacing: -0.008em;
+  max-width: 15em;
+}
+
+.lede {
+  margin: 1.1rem 0 0;
+  font-size: 1.12rem;
+  max-width: 34em;
+}
+
+.aside {
+  margin: 1.4rem 0 0;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--dim);
+  max-width: 44em;
+}
+
+.cmd {
+  margin: 1.3rem 0 0;
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  display: inline-block;
+  padding: 0.55rem 0.9rem;
+  background: color-mix(in srgb, #000 38%, var(--ground));
+  color: var(--ink);
+  border-left: 3px solid var(--pass);
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.cmd code {
+  font-family: inherit;
+}
+
+/* ---- morning ---- */
+
+.day {
+  background: var(--morning);
+  color: var(--morning-ink);
+  padding: 1rem clamp(1rem, 4vw, 4rem) 4rem;
+  display: grid;
+  grid-template-columns: minmax(9rem, 34vw) minmax(0, 1fr);
+}
+
+.day .col {
+  grid-column: 2;
+  border-left: 1px solid color-mix(in srgb, var(--morning-ink) 18%, transparent);
+  padding-left: clamp(1rem, 2.6vw, 2.4rem);
+  max-width: 48rem;
+}
+
+.day h2 {
+  font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+  font-weight: 680;
+  font-stretch: 70%;
+  line-height: 1.05;
+  margin: 2.6rem 0 0.6rem;
+}
+
+.day h2:first-child {
+  margin-top: 1.2rem;
+}
+
+.day p {
+  margin: 0.6rem 0;
+  font-size: 1.04rem;
+  max-width: 38em;
+}
+
+.day p code,
+.day td code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  background: color-mix(in srgb, #fff 34%, var(--morning));
+  padding: 0.04rem 0.3rem;
+}
+
+.cmd--day {
+  display: block;
+  background: #1b2232;
+  color: #e9edf5;
+  white-space: pre;
+  line-height: 1.6;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin: 1rem 0 0.4rem;
+}
+
+table {
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  min-width: 40rem;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.5rem 1.1rem 0.5rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--morning-ink) 20%, transparent);
+}
+
+thead th {
+  font-family: var(--mono);
+  font-weight: 400;
+  font-size: 0.74rem;
+  color: var(--morning-dim);
+}
+
+tbody th {
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+tr.off {
+  color: var(--morning-dim);
+}
+
+.off-note {
+  display: block;
+  font-family: var(--mono);
+  font-weight: 400;
+  font-size: 0.72rem;
+}
+
+.foot {
+  background: var(--morning);
+  color: var(--morning-dim);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.6rem;
+  padding: 1.2rem clamp(1rem, 4vw, 4rem) 2rem;
+  border-top: 1px solid color-mix(in srgb, var(--morning-ink) 18%, transparent);
+}
+
+/* ---- narrow screens: the hour sits above its events ---- */
+
+@media (max-width: 720px) {
+  .band,
+  .day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .band {
+    min-height: 0;
+    padding-top: 0.6rem;
+  }
+  .hour {
+    font-size: 6.2rem;
+    position: static;
+  }
+  .events,
+  .day .col {
+    grid-column: 1;
+    border-left: 0;
+    padding-left: 0;
+  }
+  .band--waiting .events {
+    border-left: 0;
+  }
+  .ev {
+    grid-template-columns: 3.1rem minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}

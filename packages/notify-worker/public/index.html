@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Simmer notifications</title>
+    <meta name="theme-color" content="#14141e" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <p class="clock" aria-hidden="true">07<span>:00</span></p>
+      <h1>Get one message when the night is over.</h1>
+      <p>
+        Simmer sends a push notification when a build finishes, stops, or needs you. This page asks
+        your browser for permission and gives you a topic id. Put the topic in your repo as a
+        secret; nothing else about you is stored.
+      </p>
+
+      <p id="ios" hidden class="note">
+        On an iPhone or iPad, add this page to your Home Screen first (Share, then Add to Home
+        Screen), open it from there, and press the button. iOS 16.4 or later is needed.
+      </p>
+      <p id="unsupported" hidden class="note">
+        This browser cannot receive web push. Use ntfy or a Discord webhook instead; the docs
+        explain both.
+      </p>
+
+      <button id="enable" type="button">Turn on notifications</button>
+
+      <section id="done" hidden>
+        <p>Run this in your repo and paste the topic when asked:</p>
+        <pre><code>gh secret set SIMMER_PUSH_TOPIC</code></pre>
+        <p class="topic-row">
+          <code id="topic"></code> <button id="copy" type="button">Copy</button>
+        </p>
+        <p class="small">
+          The topic works like a password: anyone who has it can send you notifications from Simmer.
+          Keep it in the repo secret only.
+        </p>
+        <p>
+          <button id="test" type="button">Send a test</button>
+          <button id="forget" type="button" class="quiet">Delete my subscription</button>
+        </p>
+      </section>
+
+      <p id="status" role="status" class="small"></p>
+    </main>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

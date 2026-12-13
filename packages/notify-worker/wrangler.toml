@@ -1,0 +1,21 @@
+# Deploy steps are in README.md next to this file. Nothing here is secret.
+name = "simmer-notify"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "simmer-notify"
+# Fill in after `wrangler d1 create simmer-notify`.
+database_id = "REPLACE_WITH_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+# Contact for push services (RFC 8292 "sub"): a mailto: or https: URL you control.
+VAPID_SUBJECT = "REPLACE_WITH_mailto_OR_https_CONTACT"
+VAPID_PUBLIC_KEY = "REPLACE_WITH_PUBLIC_KEY"
+
+# Secret (not in this file): wrangler secret put VAPID_PRIVATE_KEY

@@ -1,0 +1,172 @@
+import { type Hour, type Kind, NIGHT } from './night.ts';
+import { FREE_ROWS } from './registry.ts';
+
+const REPO = 'https://github.com/altf4-games/Simmer';
+
+const LABEL: Record<Kind, string> = {
+  pass: 'passed',
+  fail: 'failed',
+  block: 'blocked',
+  park: 'parked',
+  wait: 'waiting',
+  quiet: '',
+  info: '',
+  report: 'report',
+};
+
+/** Hours between the 01:38 stop and the 05:31 restart carry the waiting rule. */
+const WAITING = new Set(['02', '03', '04']);
+
+function Band({ h, first }: { h: Hour; first: boolean }) {
+  const empty = h.events.length === 0;
+  return (
+    <section
+      className={`band${empty ? ' band--empty' : ''}${WAITING.has(h.hour) ? ' band--waiting' : ''}`}
+      style={{ '--ground': h.ground, '--ink': h.ink, '--dim': h.dim } as React.CSSProperties}
+      aria-label={`${h.hour}:00`}
+    >
+      <div className="hour" aria-hidden="true">
+        {h.hour}
+        <span>:00</span>
+      </div>
+      <div className="events">
+        {first && (
+          <header className="pitch">
+            <h1>
+              Stop babysitting rate limits. Give it a task tonight; wake up to green tests and an
+              honest account of what is not finished.
+            </h1>
+            <p className="lede">
+              Simmer builds small projects in your own GitHub repo on free LLM tiers. When every
+              free model is out of quota it writes down the next reset, exits, and picks up again
+              when the quota comes back.
+            </p>
+            <pre className="cmd">
+              <code>npx simmer-cli init</code>
+            </pre>
+            <p className="aside">
+              The night below is simulated from the published free-tier limits, for a private repo
+              with Groq and OpenRouter keys. It is not a recorded run.
+            </p>
+          </header>
+        )}
+        {WAITING.has(h.hour) && empty && <p className="waiting-note">waiting for 05:30 IST</p>}
+        <ol>
+          {h.events.map((e) => (
+            <li key={e.at + e.text} className={`ev ev--${e.kind}`}>
+              <time>{e.at}</time>
+              <div>
+                <p className="ev-title">
+                  {LABEL[e.kind] && <span className="tag">{LABEL[e.kind]}</span>}
+                  {e.text}
+                </p>
+                {e.detail && <p className="ev-detail">{e.detail}</p>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+export function App() {
+  return (
+    <main>
+      {NIGHT.map((h, i) => (
+        <Band key={h.hour} h={h} first={i === 0} />
+      ))}
+
+      <section className="day">
+        <div className="col">
+          <h2>Set it up once</h2>
+          <p>
+            You need a GitHub repo you own and one API key per provider, made just for Simmer so a
+            leak stays small. Free keys from Groq and OpenRouter need no card.
+          </p>
+          <pre className="cmd cmd--day">
+            <code>
+              {`npx simmer-cli init
+gh secret set GROQ_API_KEY
+gh secret set OPENROUTER_API_KEY
+npx simmer-cli doctor
+npx simmer-cli plan "a notes app with sharing links"
+npx simmer-cli start`}
+            </code>
+          </pre>
+          <p>
+            <code>plan</code> cuts the request down to what can be built and tested, writes the
+            acceptance tests first, and shows you the scope before anything runs. Ask for a clone of
+            a named product and it plans an original one instead. <code>start</code> prints the
+            estimate as a range with a confidence label. Then you go to sleep.
+          </p>
+
+          <h2>The limits it plans around</h2>
+          <p>
+            Read from the same{' '}
+            <a href={`${REPO}/blob/main/registry/providers.yml`}>registry file</a> the tool uses.
+            These are starting guesses with a date on them; Simmer corrects them from the headers
+            and 429s it sees.
+          </p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Provider</th>
+                  <th scope="col">Free allowance</th>
+                  <th scope="col">Resets</th>
+                  <th scope="col">Trains on your code</th>
+                  <th scope="col">Checked</th>
+                </tr>
+              </thead>
+              <tbody>
+                {FREE_ROWS.map((r) => (
+                  <tr key={r.name} className={r.routed ? '' : 'off'}>
+                    <th scope="row">
+                      {r.name}
+                      {!r.routed && <span className="off-note">not used</span>}
+                    </th>
+                    <td>{r.daily}</td>
+                    <td>{r.resetIst}</td>
+                    <td>{r.trains}</td>
+                    <td>{r.verified}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <h2>What it will not do</h2>
+          <p>
+            It will not spend money unless you set a policy that allows it and a hard cap; the cap
+            is checked in code before every paid call, not left to the model. It will not touch your
+            default branch: everything lands on <code>simmer/work</code> and a draft pull request.
+            The job that holds a key never runs generated code, and the job that runs the tests has
+            no secrets and no network.
+          </p>
+          <p>
+            It will not stretch quota with extra accounts, and it does not run anything on a server
+            of ours. It is not for production apps or for other people&rsquo;s assignments. The
+            morning report says which parts were written with AI help.
+          </p>
+
+          <h2>If you already pay for Claude</h2>
+          <p>
+            An Anthropic API key with a spend cap works the same way as the free tiers, with the
+            rate-limit headers read on every call. Claude Code on your own subscription can run on
+            your own machine with <code>simmer run --local</code>; Simmer only starts the{' '}
+            <code>claude</code> you installed and never reads its login. Whether heavy unattended
+            use fits the plan&rsquo;s &ldquo;ordinary, individual usage&rdquo; is not settled, so
+            the docs say so plainly.
+          </p>
+        </div>
+      </section>
+
+      <footer className="foot">
+        <a href={REPO}>Source on GitHub</a>
+        <span>MIT licence</span>
+        <a href={`${REPO}/blob/main/docs/threat-model.md`}>Threat model</a>
+      </footer>
+    </main>
+  );
+}

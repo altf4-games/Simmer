@@ -1,0 +1,81 @@
+/* Same night as the Simmer site: this page is the 07:00 band, the moment the message arrives. */
+:root {
+  --ground: #14141e;
+  --ink: #dcdbe8;
+  --dim: #8a89a3;
+  --pass: #7fd49b;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    1.05rem/1.5 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 36rem;
+  padding: 2rem 1.2rem 4rem;
+  margin: 0 auto;
+}
+.clock {
+  font-size: 7rem;
+  font-weight: 200;
+  line-height: 0.85;
+  letter-spacing: -0.03em;
+  margin: 0 0 1.4rem;
+  color: var(--dim);
+}
+.clock span {
+  font-size: 0.35em;
+  vertical-align: 0.9em;
+}
+h1 {
+  font-size: 2rem;
+  line-height: 1.05;
+  margin: 0 0 1rem;
+  letter-spacing: -0.01em;
+}
+.note {
+  border-left: 3px solid #8fb4ff;
+  padding-left: 0.8rem;
+}
+.small {
+  font-size: 0.88rem;
+  color: var(--dim);
+}
+button {
+  font: inherit;
+  padding: 0.6rem 1rem;
+  background: var(--pass);
+  color: #0c0d15;
+  border: 0;
+  cursor: pointer;
+  margin: 0.4rem 0.4rem 0.4rem 0;
+}
+button.quiet {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--dim);
+}
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+pre,
+code {
+  font-family: ui-monospace, Menlo, monospace;
+}
+pre {
+  background: #0c0d15;
+  padding: 0.6rem 0.8rem;
+  overflow-x: auto;
+}
+.topic-row code {
+  font-size: 1.1rem;
+  word-break: break-all;
+  color: #fff;
+}

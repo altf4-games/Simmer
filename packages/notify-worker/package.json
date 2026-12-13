@@ -1,0 +1,16 @@
+{
+  "name": "@simmer/notify-worker",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Web push relay: browsers opt in on a static page, Simmer runs POST /send with a topic id.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "pnpm --filter @simmer/core build && wrangler dev",
+    "deploy": "pnpm --filter @simmer/core build && wrangler deploy"
+  },
+  "dependencies": {
+    "@simmer/core": "workspace:*"
+  }
+}
