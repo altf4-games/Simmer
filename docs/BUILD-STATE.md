@@ -1,8 +1,18 @@
 # Build state
 
-The unattended build of 2026-12-13 is finished. This file records what exists, what does not, and what needs a person.
+The first unattended build of 2026-12-13 finished; a second pass (improvement night) is running.
 
-STATUS: DONE
+STATUS: IN PROGRESS
+
+## Improvement night plan (user asked for 2-4+ more hours; do not touch GitHub CI)
+
+- [ ] Research (deep-research): CLI UX of Claude Code / OpenCode, competitors, free-tier changes, unique ideas
+- [ ] CLI look and feel: rich TUI (status line, spinners, boxes, colour, live tick view), `simmer` with no args = dashboard
+- [ ] QoL: `simmer logs`, `simmer watch`, `simmer explain <story>`, `simmer retry/skip <story>`, shell completion, `--json` output
+- [ ] New features from research
+- [ ] Real local test run building a small app with free keys (Docker-less: no unsafe execution of model code)
+- [ ] Better landing page
+- [ ] Keep `./scripts/check.sh` green; commit and push often
 
 ## Built and tested
 
