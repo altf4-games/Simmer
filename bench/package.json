@@ -1,0 +1,17 @@
+{
+  "name": "@simmer/bench",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Bake-off harness and the public free-tier benchmark. Uses live keys: never part of required CI.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "bakeoff": "node --conditions=source bakeoff.ts"
+  },
+  "dependencies": {
+    "@simmer/actions": "workspace:*",
+    "@simmer/core": "workspace:*",
+    "yaml": "^2"
+  }
+}

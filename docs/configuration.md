@@ -63,12 +63,12 @@ notify:
 
 Secrets are set with `gh secret set NAME` and never go in this file.
 
-| Secret                                                      | Used by                                                                       |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, ... | the generate job, one key per tick; names come from `key_env` in the registry |
-| `SIMMER_PUSH_TOPIC`                                         | publish, for web push through your relay                                      |
-| `SIMMER_NTFY_TOPIC`                                         | publish, for ntfy (public server unless `SIMMER_NTFY_SERVER` is set)          |
-| `SIMMER_DISCORD_WEBHOOK`                                    | publish, for a Discord channel                                                |
+| Secret                                                      | Used by                                                                           |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, ... | the generate job, one key per tick; names come from `key_env` in the registry     |
+| `SIMMER_PUSH_TOPIC`                                         | publish, for web push through your relay                                          |
+| `SIMMER_NTFY_TOPIC`                                         | publish, for ntfy (public server unless the `SIMMER_NTFY_SERVER` variable is set) |
+| `SIMMER_DISCORD_WEBHOOK`                                    | publish, for a Discord channel                                                    |
 
 ## Overriding the provider registry
 

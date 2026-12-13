@@ -1,0 +1,32 @@
+{
+  "spec_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "stories": [
+    {
+      "id": "S01",
+      "title": "Count words",
+      "description": "src/count.ts exports countWords(text: string): number. Words are runs of non-whitespace characters.",
+      "depends_on": [],
+      "size_class": "XS",
+      "acceptance": ["tests/acceptance/words.test.ts"],
+      "touches": ["src/count.ts"]
+    },
+    {
+      "id": "S02",
+      "title": "Count lines and characters",
+      "description": "src/count.ts also exports countLines(text) (number of newline characters, like wc -l) and countChars(text) (Unicode code points).",
+      "depends_on": ["S01"],
+      "size_class": "XS",
+      "acceptance": ["tests/acceptance/lines-chars.test.ts"],
+      "touches": ["src/count.ts"]
+    },
+    {
+      "id": "S03",
+      "title": "Command line flags",
+      "description": "src/cli.ts exports run(args: string[], input: string): string. -w, -l and -c select counts; no flag prints all three as 'lines words chars'. Unknown flags return 'error: unknown flag <flag>'.",
+      "depends_on": ["S02"],
+      "size_class": "S",
+      "acceptance": ["tests/acceptance/cli.test.ts"],
+      "touches": ["src/cli.ts"]
+    }
+  ]
+}

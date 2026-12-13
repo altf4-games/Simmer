@@ -36,6 +36,18 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.8)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(yaml@2.9.1))
 
+  bench:
+    dependencies:
+      '@simmer/actions':
+        specifier: workspace:*
+        version: link:../packages/actions
+      '@simmer/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      yaml:
+        specifier: ^2
+        version: 2.9.1
+
   packages/actions:
     dependencies:
       '@simmer/core':

@@ -1,0 +1,5 @@
+{
+  "title": "A word-count command line tool",
+  "kind": "cli",
+  "note": "Three small stories with pure-function acceptance tests. The skeleton already has package.json with vitest, so S01 can be tested on the first tick."
+}
