@@ -154,6 +154,9 @@ test('add', () => expect(addCard([], 'x')).toHaveLength(1));
     });
     expect(m[0]?.content).toMatch(/acceptance tests FIRST/);
     expect(m[1]?.content).toMatch(/Never build:\n- DRM/);
+    // From the first live run: an absolute path where the example used a relative one.
+    expect(m[0]?.content).toMatch(/reproduce it exactly/);
+    expect(m[0]?.content).toMatch(/set cwd to the temporary directory/);
   });
   it('spec hash format', async () => {
     expect(await specHash('x')).toMatch(/^sha256:[0-9a-f]{64}$/);
