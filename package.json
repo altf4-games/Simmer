@@ -13,8 +13,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "scan:keys": "node scripts/scan-keys.mjs",
-    "check:pins": "node scripts/check-pins.mjs"
+    "scan:keys": "node scripts/scan-keys.ts",
+    "check:pins": "node scripts/check-pins.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

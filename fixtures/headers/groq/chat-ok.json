@@ -1,0 +1,21 @@
+{
+  "provider": "groq",
+  "name": "chat-ok",
+  "captured_at": "2026-12-13T18:24:20.908Z",
+  "request": {
+    "method": "POST",
+    "url": "https://api.groq.com/openai/v1/chat/completions",
+    "note": "tiny completion, gpt-oss-20b"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json",
+    "x-ratelimit-limit-requests": "1000",
+    "x-ratelimit-limit-tokens": "8000",
+    "x-ratelimit-remaining-requests": "999",
+    "x-ratelimit-remaining-tokens": "7914",
+    "x-ratelimit-reset-requests": "1m26.4s",
+    "x-ratelimit-reset-tokens": "644ms"
+  },
+  "body_excerpt": "{\"id\":\"<ID>\",\"object\":\"chat.completion\",\"created\":1797186260,\"model\":\"openai/gpt-oss-20b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning\":\"The user says: \\\"\"},\"logprobs\":null,\"finish_reason\":\"length\"}],\"usage\":{\"queue_time\":0.322048737,\"prompt_tokens\":78,\"prompt_time\":0.003807319,\"completion_tokens\":8,\"completion_time\":0.008359715,\"total_tokens\":86,\"total_time\":0.012167034,\"completion_tokens_details\":{\"reasoning_tokens\":6}},\"usage_breakdown\":null,\"system_fingerprint\":\"fp_565badff47\",\"x_groq\":{\"id\":\"<ID>\",\"seed\":364123130},\"service_tier\":\"on_demand\"}\n"
+}

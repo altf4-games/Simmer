@@ -1,0 +1,46 @@
+# Phase 0 reality check: a run dispatches the next run with GITHUB_TOKEN. Five ticks, then stop.
+# Each tick writes its start time to the summary so we can measure dispatch latency.
+name: phase0-chain
+
+on:
+  workflow_dispatch:
+    inputs:
+      tick:
+        description: Tick number (1 to start)
+        default: '1'
+        required: true
+      chain_id:
+        description: Identifier shared by every tick in one chain
+        default: ''
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase0-chain
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Record tick
+        env:
+          TICK: ${{ inputs.tick }}
+          CHAIN: ${{ inputs.chain_id || github.run_id }}
+        run: |
+          echo "tick $TICK of chain $CHAIN started $(date -u +%FT%TZ)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Dispatch next tick
+        if: ${{ fromJSON(inputs.tick) < 5 }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXT: ${{ fromJSON(inputs.tick) + 1 }}
+          CHAIN: ${{ inputs.chain_id || github.run_id }}
+        run: |
+          gh workflow run phase0-chain.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
+            -f tick="$NEXT" -f chain_id="$CHAIN"
+          echo "dispatched tick $NEXT" >> "$GITHUB_STEP_SUMMARY"

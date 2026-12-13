@@ -1,0 +1,15 @@
+{
+  "provider": "groq",
+  "name": "chat-model-not-found",
+  "captured_at": "2026-12-13T18:24:20.973Z",
+  "request": {
+    "method": "POST",
+    "url": "https://api.groq.com/openai/v1/chat/completions",
+    "note": "unknown model id (expect 404)"
+  },
+  "status": 404,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body_excerpt": "{\"error\":{\"message\":\"The model `simmer-nonexistent-model` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+}

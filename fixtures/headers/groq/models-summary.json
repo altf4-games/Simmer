@@ -1,0 +1,147 @@
+{
+  "captured_at": "2026-12-13T18:24:20.531Z",
+  "models": [
+    {
+      "id": "canopylabs/orpheus-v1-english",
+      "name": "Canopy Labs Orpheus V1 English",
+      "context_window": 4000,
+      "context_length": 4000,
+      "active": true,
+      "max_completion_tokens": 50000,
+      "pricing": {
+        "prompt": "0.000022",
+        "image": "0",
+        "request": "0",
+        "input_cache_read": "0.000011"
+      }
+    },
+    {
+      "id": "meta-llama/llama-prompt-guard-2-22m",
+      "name": "Llama Prompt Guard 2 22M",
+      "context_window": 512,
+      "context_length": 512,
+      "active": true,
+      "max_completion_tokens": 512,
+      "pricing": {
+        "prompt": "0.00000003",
+        "completion": "0.00000003",
+        "image": "0",
+        "request": "0",
+        "input_cache_read": "0.000000015"
+      }
+    },
+    {
+      "id": "qwen/qwen3.8-27b",
+      "name": "Qwen/Qwen3.8-27B",
+      "context_window": 131072,
+      "context_length": 131072,
+      "active": true,
+      "max_completion_tokens": 16384,
+      "pricing": {
+        "prompt": "0.0000008",
+        "completion": "0.000004",
+        "image": "0",
+        "request": "0",
+        "input_cache_read": "0.0000004"
+      }
+    },
+    {
+      "id": "openai/gpt-oss-20b",
+      "name": "GPT OSS 20B",
+      "context_window": 131072,
+      "context_length": 131072,
+      "active": true,
+      "max_completion_tokens": 65536,
+      "pricing": {
+        "prompt": "0.00000017",
+        "completion": "0.00000036",
+        "image": "0",
+        "request": "0",
+        "input_cache_read": "0.00000009"
+      }
+    },
+    {
+      "id": "meta-llama/llama-prompt-guard-2-86m",
+      "name": "Prompt Guard 2 86M",
+      "context_window": 512,
+      "context_length": 512,
+      "active": true,
+      "max_completion_tokens": 512,
+      "pricing": {
+        "prompt": "0.00000004",
+        "completion": "0.00000004",
+        "image": "0",
+        "request": "0",
+        "input_cache_read": "0.00000002"
+      }
+    },
+    {
+      "id": "whisper-large-v3-turbo",
+      "name": "Whisper Large V3 Turbo",
+      "context_window": 448,
+      "context_length": 448,
+      "active": true,
+      "max_completion_tokens": 448
+    },
+    {
+      "id": "openai/gpt-oss-120b",
+      "name": "GPT OSS 120B",
+      "context_window": 131072,
+      "context_length": 131072,
+      "active": true,
+      "max_completion_tokens": 65536,
+      "pricing": {
+        "prompt": "0.00000033",
+        "completion": "0.00000071",
+        "image": "0",
+        "request": "0",
+        "input_cache_read": "0.00000017"
+      }
+    },
+    {
+      "id": "openai/gpt-oss-safeguard-20b",
+      "name": "Safety GPT OSS 20B",
+      "context_window": 131072,
+      "context_length": 131072,
+      "active": true,
+      "max_completion_tokens": 65536,
+      "pricing": {
+        "prompt": "0.00000017",
+        "completion": "0.00000036",
+        "image": "0",
+        "request": "0",
+        "input_cache_read": "0.00000009"
+      }
+    },
+    {
+      "id": "whisper-large-v3",
+      "name": "Whisper",
+      "context_window": 448,
+      "context_length": 448,
+      "active": true,
+      "max_completion_tokens": 448
+    },
+    {
+      "id": "allam-2-7b",
+      "name": "ALLaM-2-7b",
+      "context_window": 4096,
+      "context_length": 4096,
+      "active": true,
+      "max_completion_tokens": 4096
+    },
+    {
+      "id": "canopylabs/orpheus-arabic-saudi",
+      "name": "Canopy Labs Orpheus Arabic Saudi",
+      "context_window": 4000,
+      "context_length": 4000,
+      "active": true,
+      "max_completion_tokens": 50000,
+      "pricing": {
+        "prompt": "0.00004",
+        "image": "0",
+        "request": "0",
+        "input_cache_read": "0.00002"
+      }
+    }
+  ]
+}

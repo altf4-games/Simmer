@@ -10,11 +10,11 @@ documents TS 7 support.
 
 ## 2026-12-13: Runtime dependencies
 
-| Package | Why | Licence | Maintenance |
-| --- | --- | --- | --- |
-| `zod` | Validate every user-editable file (CLAUDE.md requirement) | MIT | very active |
-| `yaml` | Parse `providers.yml` and `config.yml`; no dependencies of its own | ISC | active |
-| `commander` | Small CLI argument parser | MIT | active |
+| Package     | Why                                                                | Licence | Maintenance |
+| ----------- | ------------------------------------------------------------------ | ------- | ----------- |
+| `zod`       | Validate every user-editable file (CLAUDE.md requirement)          | MIT     | very active |
+| `yaml`      | Parse `providers.yml` and `config.yml`; no dependencies of its own | ISC     | active      |
+| `commander` | Small CLI argument parser                                          | MIT     | active      |
 
 The CLI is bundled with esbuild into one file for publishing so users install one package with no
 transitive install scripts.

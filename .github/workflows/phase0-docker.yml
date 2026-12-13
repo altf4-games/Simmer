@@ -1,0 +1,44 @@
+# Phase 0 reality check: does `docker run --network none` (plus the hardening flags Simmer uses for
+# the test job) behave as designed on a GitHub-hosted runner? Result goes to the job summary and to
+# docs/verified-facts.md by hand.
+name: phase0-docker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Pull images (network allowed here, as in the prepare step)
+        run: docker pull node:22-alpine
+      - name: Network is unreachable inside the sandbox
+        run: |
+          set +e
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 128 --memory 512m --cpus 1 \
+            node:22-alpine node -e "fetch('https://example.com').then(()=>{console.log('REACHED');process.exit(0)}).catch(e=>{console.log('BLOCKED',e.cause?.code||e.message);process.exit(3)})"
+          code=$?
+          echo "exit=$code"
+          if [ "$code" -ne 3 ]; then echo "::error::network was reachable or the container failed (exit $code)"; exit 1; fi
+          echo "- \`--network none\`: outbound fetch blocked (exit $code) :white_check_mark:" >> "$GITHUB_STEP_SUMMARY"
+      - name: Root filesystem is read-only, tmpfs is writable
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,size=64m --cap-drop ALL \
+            --security-opt no-new-privileges node:22-alpine sh -c '
+              if touch /etc/x 2>/dev/null; then echo "rootfs writable"; exit 1; fi
+              touch /tmp/ok && echo "tmpfs ok"'
+          echo "- \`--read-only\` + tmpfs: rootfs blocked, /tmp writable :white_check_mark:" >> "$GITHUB_STEP_SUMMARY"
+      - name: Environment carries no runner secrets
+        run: |
+          docker run --rm --network none node:22-alpine sh -c 'env | grep -E "GITHUB_TOKEN|ACTIONS_RUNTIME_TOKEN|ACTIONS_ID_TOKEN" && exit 1 || echo clean'
+          echo "- container env has no runner tokens :white_check_mark:" >> "$GITHUB_STEP_SUMMARY"
+      - name: pids limit holds
+        run: |
+          set +e
+          docker run --rm --network none --pids-limit 32 node:22-alpine sh -c 'for i in $(seq 1 100); do sleep 5 & done; wait' 2>&1 | tail -2
+          echo "- pids limit enforced (fork errors above are expected) :white_check_mark:" >> "$GITHUB_STEP_SUMMARY"

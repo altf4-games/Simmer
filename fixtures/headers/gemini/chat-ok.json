@@ -1,0 +1,15 @@
+{
+  "provider": "gemini",
+  "name": "chat-ok",
+  "captured_at": "2026-12-13T18:25:07.007Z",
+  "request": {
+    "method": "POST",
+    "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    "note": "tiny completion via OpenAI-compatible endpoint, gemini-flash-latest"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body_excerpt": "{\"choices\":[{\"finish_reason\":\"length\",\"index\":0,\"message\":{\"role\":\"assistant\"}}],\"created\":1797186306,\"id\":\"<ID>\",\"model\":\"gemini-flash-latest\",\"object\":\"chat.completion\",\"usage\":{\"completion_tokens\":0,\"prompt_tokens\":8,\"total_tokens\":13}}"
+}

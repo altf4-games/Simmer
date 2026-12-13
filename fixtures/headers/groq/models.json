@@ -1,0 +1,15 @@
+{
+  "provider": "groq",
+  "name": "models",
+  "captured_at": "2026-12-13T18:24:20.531Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.groq.com/openai/v1/models",
+    "note": "model list"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body_excerpt": "{\"object\":\"list\",\"data\":[{\"id\":\"<ID>\",\"object\":\"model\",\"created\":1766186316,\"owned_by\":\"Canopy Labs\",\"active\":true,\"context_window\":4000,\"public_apps\":null,\"max_completion_tokens\":50000,\"name\":\"Canopy Labs Orpheus V1 English\",\"input_modalities\":[\"text\"],\"output_modalities\":[\"speech\"],\"context_length\":4000,\"max_output_length\":50000,\"pricing\":{\"prompt\":\"0.000022\",\"image\":\"0\",\"request\":\"0\",\"input_cache_read\":\"0.000011\"}},{\"id\":\"<ID>\",\"object\":\"model\",\"created\":1748632101,\"owned_by\":\"Meta\",\"active\":true,\"context_window\":512,\"public_apps\":null,\"max_completion_tokens\":512,\"name\":\"Llama Prompt Guard 2 22M\",\"input_modalities\":[\"text\"],\"output_modalities\":[\"text\"],\"context_length\":512,\"max_output_length\":512,\"pricing\":{\"prompt\":\"0.00000003\",\"completion\":\"0.00000003\",\"image\":\"0\",\"request\":\"0\",\"input_cache_read\":\"0.000000015\"},\"supported_sampling_parameters\":[\"temperature\",\"top_p\",\"stop\",\"seed\",\"max_tokens\"]},{\"id\":\"<ID>\",\"object\":\"model\",\"created\":1786984846,\"owned_by\":\"Alibaba Cloud\",\"active\":true,\"context_window\":131072,\"public_apps\":null,\"max_completion_tokens\":16384,\"name\":\"Qwen/Qwen3.8-27B\",\"input_modalities\":[\"text\",\"image\"],\"output_modalities\":[\"text\"],\"context_length\":131072,\"max_output_length\":16384,\"pricing\":{\"prompt\":\"0.0000008\",\"completion\":\"0.000004\",\"image\":\"0\",\"request\":\"0\",\"input_cache_read\":\"0.0000004\"},\"supported_sampling_parameters\":[\"temperature\",\"top_p\",\"stop\",\"seed\",\"max_tokens\"],\"supported_featur"
+}

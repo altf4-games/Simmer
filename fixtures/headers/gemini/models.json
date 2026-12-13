@@ -1,0 +1,15 @@
+{
+  "provider": "gemini",
+  "name": "models",
+  "captured_at": "2026-12-13T18:24:21.132Z",
+  "request": {
+    "method": "GET",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=<REDACTED_KEY>",
+    "note": "native model list"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body_excerpt": "{\n  \"models\": [\n    {\n      \"name\": \"models/gemini-2.5-flash-preview-tts\",\n      \"version\": \"gemini-2.5-flash-exp-tts-2025-05-19\",\n      \"displayName\": \"Gemini 2.5 Flash Preview TTS\",\n      \"description\": \"Gemini 2.5 Flash Preview TTS\",\n      \"inputTokenLimit\": 8192,\n      \"outputTokenLimit\": 16384,\n      \"supportedGenerationMethods\": [\n        \"countTokens\",\n        \"generateContent\"\n      ],\n      \"temperature\": 1,\n      \"topP\": 0.95,\n      \"topK\": 64,\n      \"maxTemperature\": 2\n    },\n    {\n      \"name\": \"models/gemini-2.5-pro-preview-tts\",\n      \"version\": \"gemini-2.5-pro-preview-tts-2025-05-19\",\n      \"displayName\": \"Gemini 2.5 Pro Preview TTS\",\n      \"description\": \"Gemini 2.5 Pro Preview TTS\",\n      \"inputTokenLimit\": 8192,\n      \"outputTokenLimit\": 16384,\n      \"supportedGenerationMethods\": [\n        \"countTokens\",\n        \"generateContent\",\n        \"batchGenerateContent\"\n      ],\n      \"temperature\": 1,\n      \"topP\": 0.95,\n      \"topK\": 64,\n      \"maxTemperature\": 2\n    },\n    {\n      \"name\": \"models/gemma-4-26b-a4b-it\",\n      \"version\": \"001\",\n      \"displayName\": \"Gemma 4 26B A4B IT\",\n      \"description\": \"Gemma 4 26B A4B IT\",\n      \"inputTokenLimit\": 262144,\n      \"outputTokenLimit\": 32768,\n      \"supportedGenerationMethods\": [\n        \"generateContent\",\n        \"countTokens\"\n      ],\n      \"temperature\": 1,\n      \"topP\": 0.95,\n      \"topK\": 64,\n      \"maxTemperature\": 2,\n      \"thinking\": true\n    },\n    {\n      \"name\": \"models/gemma-4-31b-it\",\n      \"version\": \"0"
+}

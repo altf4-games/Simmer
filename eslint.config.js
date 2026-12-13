@@ -18,7 +18,10 @@ export default tseslint.config(
   {
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
       'no-console': 'off',
     },
   },
@@ -31,8 +34,14 @@ export default tseslint.config(
         {
           patterns: [
             { group: ['node:fs', 'fs', 'node:fs/*', 'fs/*'], message: 'core must not do file I/O' },
-            { group: ['node:child_process', 'child_process'], message: 'core must not spawn processes' },
-            { group: ['node:net', 'node:http', 'node:https', 'net', 'http', 'https'], message: 'core must not do network I/O' },
+            {
+              group: ['node:child_process', 'child_process'],
+              message: 'core must not spawn processes',
+            },
+            {
+              group: ['node:net', 'node:http', 'node:https', 'net', 'http', 'https'],
+              message: 'core must not do network I/O',
+            },
           ],
         },
       ],

@@ -1,0 +1,22 @@
+{
+  "provider": "groq",
+  "name": "chat-too-large",
+  "captured_at": "2026-12-13T18:24:20.942Z",
+  "request": {
+    "method": "POST",
+    "url": "https://api.groq.com/openai/v1/chat/completions",
+    "note": "request larger than TPM (expect 413 or 429 with a size message)"
+  },
+  "status": 413,
+  "headers": {
+    "content-type": "application/json",
+    "retry-after": "16",
+    "x-ratelimit-limit-requests": "1000",
+    "x-ratelimit-limit-tokens": "8000",
+    "x-ratelimit-remaining-requests": "999",
+    "x-ratelimit-remaining-tokens": "7964",
+    "x-ratelimit-reset-requests": "1m26.4s",
+    "x-ratelimit-reset-tokens": "269ms"
+  },
+  "body_excerpt": "{\"error\":{\"message\":\"Request too large for model `openai/gpt-oss-20b` in organization `org_<ID>` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 10081, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n"
+}

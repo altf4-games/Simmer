@@ -1,0 +1,15 @@
+{
+  "provider": "gemini",
+  "name": "openai-compat-models",
+  "captured_at": "2026-12-13T18:24:21.559Z",
+  "request": {
+    "method": "GET",
+    "url": "https://generativelanguage.googleapis.com/v1beta/openai/models",
+    "note": "OpenAI-compatible model list"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body_excerpt": "{\n  \"object\": \"list\",\n  \"data\": [\n    {\n      \"id\":\"<ID>\",\n      \"object\": \"model\",\n      \"owned_by\": \"google\",\n      \"display_name\": \"Gemini 2.5 Flash Preview TTS\"\n    },\n    {\n      \"id\":\"<ID>\",\n      \"object\": \"model\",\n      \"owned_by\": \"google\",\n      \"display_name\": \"Gemini 2.5 Pro Preview TTS\"\n    },\n    {\n      \"id\":\"<ID>\",\n      \"object\": \"model\",\n      \"owned_by\": \"google\",\n      \"display_name\": \"Gemma 4 26B A4B IT\"\n    },\n    {\n      \"id\":\"<ID>\",\n      \"object\": \"model\",\n      \"owned_by\": \"google\",\n      \"display_name\": \"Gemma 4 31B IT\"\n    },\n    {\n      \"id\":\"<ID>\",\n      \"object\": \"model\",\n      \"owned_by\": \"google\",\n      \"display_name\": \"Gemini Flash Latest\"\n    },\n    {\n      \"id\":\"<ID>\",\n      \"object\": \"model\",\n      \"owned_by\": \"google\",\n      \"display_name\": \"Gemini Flash-Lite Latest\"\n    },\n    {\n      \"id\":\"<ID>\",\n      \"object\": \"model\",\n      \"owned_by\": \"google\",\n      \"display_name\": \"Gemini Pro Latest\"\n    },\n    {\n      \"id\":\"<ID>\",\n      \"object\": \"model\",\n      \"owned_by\": \"google\",\n      \"display_name\": \"Gemini 2.5 Pro\"\n    },\n    {\n      \"id\":\"<ID>\",\n      \"object\": \"model\",\n      \"owned_by\": \"google\",\n      \"display_name\": \"Gemini 2.5 Flash\"\n    },\n    {\n      \"id\":\"<ID>\",\n      \"object\": \"model\",\n      \"owned_"
+}
