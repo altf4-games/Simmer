@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  answerProblem,
   DEFAULT_GATE,
   gatePackage,
   type GatePolicy,
@@ -44,6 +45,10 @@ export async function runPrepare(input: PrepareInput): Promise<PrepareOut> {
     dependencies: [],
     install: { ran: false, ok: false, log_excerpt: '' },
   };
+  if (!gen.refused && gen.status >= 200 && gen.status < 300 && !gen.text?.trim()) {
+    const why = answerProblem(gen.text, gen.usage?.output ?? null, gen.max_output ?? null);
+    return done({ verdict: 'malformed', problems: [why ?? 'the answer was empty'], ...empty });
+  }
   if (gen.refused || gen.status < 200 || gen.status >= 300 || !gen.text) {
     return done({
       verdict: 'skipped',
@@ -57,7 +62,15 @@ export async function runPrepare(input: PrepareInput): Promise<PrepareOut> {
 
   const read = readRepoFile(input.workDir);
   const v = validatePatch(gen.text, read);
-  if (v.verdict !== 'ok') return done({ verdict: v.verdict, problems: v.problems, ...empty });
+  if (v.verdict !== 'ok') {
+    const shape =
+      v.verdict === 'malformed' ? answerProblem(gen.text, gen.usage?.output ?? null, null) : null;
+    return done({
+      verdict: v.verdict,
+      problems: shape ? [shape, ...v.problems] : v.problems,
+      ...empty,
+    });
+  }
 
   // Code that matches a test's exact inputs passes the gate without doing the work.
   const hits = specialCaseHits(v.changes, read, acceptanceSources(input.workDir));

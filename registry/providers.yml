@@ -41,12 +41,18 @@
       max_output_tokens: 65536
       tiers: [planner, implementer, fixer]
       limits: { rpm: 30, rpd: 1000, tpm: 8000, tpd: 200000 }
+      # Accepted by a live call 2026-12-13 (gpt-oss-20b; 120b is the same family). At the default
+      # effort a live tick spent its whole 3,200-token output budget reasoning and returned nothing.
+      request_params: { reasoning_effort: low }
     - id: openai/gpt-oss-20b
       strength: 2
       context_tokens: 131072
       max_output_tokens: 65536
       tiers: [implementer, fixer]
       limits: { rpm: 30, rpd: 1000, tpm: 8000, tpd: 200000 }
+      # Accepted by a live call 2026-12-13 (gpt-oss-20b; 120b is the same family). At the default
+      # effort a live tick spent its whole 3,200-token output budget reasoning and returned nothing.
+      request_params: { reasoning_effort: low }
     - id: qwen/qwen3.8-27b
       strength: 3
       context_tokens: 131072

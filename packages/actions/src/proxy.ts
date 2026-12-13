@@ -3,6 +3,7 @@ import {
   admit,
   buildAnthropicRequest,
   buildOpenAiRequest,
+  recoverToolPatch,
   checkBudget,
   type ChatMessage,
   type Config,
@@ -54,6 +55,8 @@ export interface CallOutput {
   /** Reservation id written to the ledger before the call (paid kinds only). */
   reservation: string | null;
   error: string | null;
+  /** Set when the answer came back as a tool call and was recovered as a patch. */
+  recovered?: string | null;
 }
 
 const RATE_HEADER = /^(x-ratelimit-|anthropic-ratelimit-|retry-after$)/i;
@@ -132,6 +135,7 @@ export async function callModel(input: CallInput): Promise<CallOutput> {
           model: ref.model.id,
           messages: input.messages,
           maxTokens: input.maxTokens,
+          params: ref.model.request_params,
         });
 
   const f = input.fetchImpl ?? fetch;
@@ -167,13 +171,20 @@ export async function callModel(input: CallInput): Promise<CallOutput> {
       : worstCaseUsd(ref.model.price_usd_per_mtok, promptTokens, input.maxTokens);
     settle(input.ledger, reservation, usd, new Date(input.now).toISOString());
   }
+  // A patch sent as a tool call (gpt-oss's built-in apply_patch) is still the model's answer.
+  // Groq reports it as HTTP 400 tool_use_failed; the generation happened and used quota, so it is
+  // treated as a completed call and marked as recovered.
+  const recovered =
+    ref.provider.compat !== 'anthropic' && !parsed.text?.trim() ? recoverToolPatch(raw) : null;
+  const text = recovered ?? parsed.text;
   return {
     ...base,
-    ok: res.ok,
-    status: res.status,
+    ok: res.ok || recovered !== null,
+    status: recovered !== null && res.status === 400 ? 200 : res.status,
+    recovered: recovered !== null ? `tool call (HTTP ${res.status})` : null,
     headers,
     body: body.slice(0, 4000),
-    text: parsed.text === null ? null : redactKeys(parsed.text, { knownSecrets: [input.key] }),
+    text: text === null ? null : redactKeys(text, { knownSecrets: [input.key] }),
     usage: parsed.usage,
     usd,
     reservation,

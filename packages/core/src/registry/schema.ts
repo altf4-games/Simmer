@@ -64,6 +64,17 @@ export const ModelEntry = z.object({
   /** USD per million tokens. `null` means unknown: paid routing refuses unknown prices. */
   price_usd_per_mtok: Price.nullable().default(null),
   routable: z.boolean().default(true),
+  /**
+   * Extra request fields for this model, from an allowlist (a user registry must not be able to
+   * add tools, change the model or turn on streaming). Example: Groq's gpt-oss models accept
+   * reasoning_effort, and at the default they can spend the whole output budget thinking.
+   */
+  request_params: z
+    .partialRecord(
+      z.enum(['reasoning_effort', 'reasoning_format', 'top_p']),
+      z.union([z.string(), z.number()]),
+    )
+    .default({}),
   notes: z.string().optional(),
 });
 export type ModelEntry = z.infer<typeof ModelEntry>;

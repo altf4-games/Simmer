@@ -55,6 +55,8 @@ would need the network or a forbidden path), answer with one line and nothing el
 
 PARK: <one sentence on why>`;
 
+import { hasApplyPatch, parseApplyPatch } from './applyPatch.ts';
+
 export type Edit =
   | { kind: 'replace'; path: string; search: string; replace: string }
   | { kind: 'create'; path: string; content: string }
@@ -75,6 +77,8 @@ function cleanPath(p: string): string {
 }
 
 export function parseEdits(text: string): ParseResult {
+  // gpt-oss models answer in OpenAI's apply_patch format, often unprompted. Accept it.
+  if (hasApplyPatch(text) && !/^(?:FILE|NEW FILE):/m.test(text)) return parseApplyPatch(text);
   const lines = text.replace(/\r\n/g, '\n').split('\n');
   const edits: Edit[] = [];
   const errors: string[] = [];

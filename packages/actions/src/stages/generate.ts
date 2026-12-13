@@ -53,7 +53,19 @@ export async function runGenerate(input: GenerateInput): Promise<GenerateOut> {
     path: p,
     content: readText(join(input.workDir, p)) ?? '(missing: the planner did not write this file)',
   }));
-  const { list, files } = repoFiles(input.workDir, story);
+  const { list, files: repo } = repoFiles(input.workDir, story);
+  // Earlier stories' tests run too (regression). Show them when they fit, after the code.
+  const regression = (ws.stories?.stories ?? [])
+    .filter((x) => x.status === 'passed' && x.id !== story.id)
+    .flatMap((x) => x.acceptance)
+    .filter((p) => !story.acceptance.includes(p));
+  const files = [
+    ...repo.filter((f) => !regression.includes(f.path)),
+    ...regression.flatMap((p) => {
+      const content = readText(join(input.workDir, p));
+      return content === undefined ? [] : [{ path: p, content, priority: -1 }];
+    }),
+  ];
   const last = [...story.attempts].reverse().find((a) => a.failure_excerpt);
   const prompt = buildImplementerPrompt({
     story,
@@ -96,6 +108,7 @@ export async function runGenerate(input: GenerateInput): Promise<GenerateOut> {
     body_excerpt: out.ok ? '' : out.body.slice(0, 1500),
     text: out.text,
     usage: out.usage,
+    max_output: decision.max_output ?? null,
     usd: out.usd,
     reservation: out.reservation,
     error: out.error,

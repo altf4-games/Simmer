@@ -49,6 +49,8 @@ export const GenerateOut = z.object({
   error: z.string().nullable(),
   prompt_tokens: z.number().int(),
   included_files: z.array(z.string()),
+  /** The output token limit the call was made with. */
+  max_output: z.number().int().nullable().default(null),
   limit_event: z
     .object({ scope: z.string(), reset_at: z.string().nullable(), text: z.string() })
     .nullable()

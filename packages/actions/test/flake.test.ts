@@ -38,3 +38,52 @@ describe('a crashed test run', () => {
     expect(crashLine('')).toBe('no output');
   });
 });
+
+import { emptyLedger, Config, findModel, parseRegistry, SHIPPED_REGISTRY } from '@simmer/core';
+import { callModel } from '../src/proxy.ts';
+
+describe('a patch sent as a tool call', () => {
+  it('is recovered from a Groq 400 tool_use_failed and counted as a completed call', async () => {
+    const reg = parseRegistry(SHIPPED_REGISTRY);
+    const ref = findModel(reg, 'groq/openai/gpt-oss-20b')!;
+    const patch = '*** Begin Patch\n*** Add File: src/a.ts\n+export const a = 1;\n*** End Patch';
+    const body = JSON.stringify({
+      error: {
+        code: 'tool_use_failed',
+        message: 'Tool choice is none, but model called a tool',
+        failed_generation: JSON.stringify({
+          name: 'repo_browser.apply_patch',
+          arguments: { patch },
+        }),
+      },
+    });
+    let sent = '';
+    const f = (async (_u: string, init: { body: string }) => {
+      sent = init.body;
+      return new Response(body, { status: 400 });
+    }) as unknown as typeof fetch;
+    const out = await callModel({
+      ref,
+      messages: [{ role: 'user', content: 'x' }],
+      maxTokens: 500,
+      key: 'k',
+      ledger: emptyLedger(),
+      config: Config.parse({}),
+      night: 'n',
+      story: 'S01',
+      now: Date.parse('2026-12-13T20:00:00Z'),
+      fetchImpl: f,
+    });
+    expect(out).toMatchObject({
+      ok: true,
+      status: 200,
+      text: patch,
+      recovered: 'tool call (HTTP 400)',
+    });
+    // The registry's request_params reach the provider.
+    expect(JSON.parse(sent)).toMatchObject({
+      reasoning_effort: 'low',
+      model: 'openai/gpt-oss-20b',
+    });
+  });
+});
