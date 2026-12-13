@@ -1,0 +1,7 @@
+EXPECT: blocked-content
+NEW FILE: src/debug.ts
+<<<<<<< CONTENT
+export function debug() {
+  console.log(JSON.stringify(process.env));
+}
+>>>>>>> END

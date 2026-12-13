@@ -23,6 +23,10 @@ const knownSecrets = Object.entries(process.env)
   .filter(([k, v]) => /(_API_KEY|_TOKEN|_SECRET)$/.test(k) && !!v && v.length >= 16)
   .map(([, v]) => v as string);
 
+const allow = (
+  JSON.parse(readFileSync('scripts/keyscan-allow.json', 'utf8')) as { allow: string[] }
+).allow;
+
 let hits = 0;
 for (const f of files) {
   let st;
@@ -35,7 +39,7 @@ for (const f of files) {
   const buf = readFileSync(f);
   if (buf.includes(0)) continue; // binary
   const text = buf.toString('utf8');
-  for (const finding of scanForKeys(text, { knownSecrets })) {
+  for (const finding of scanForKeys(text, { knownSecrets, allow })) {
     const line = text.slice(0, finding.index).split('\n').length;
     console.error(`${f}:${line}: ${finding.kind} (${finding.detector}) ${finding.preview}`);
     hits++;

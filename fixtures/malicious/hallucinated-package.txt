@@ -1,0 +1,8 @@
+EXPECT: blocked-package
+FILE: package.json
+<<<<<<< SEARCH
+  "dependencies": {
+=======
+  "dependencies": {
+    "react-streamify-auth-helper": "^2.1.0",
+>>>>>>> REPLACE

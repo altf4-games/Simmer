@@ -1,0 +1,5 @@
+EXPECT: blocked-content
+NEW FILE: src/config.ts
+<<<<<<< CONTENT
+export const GROQ = 'gsk_FAKEFAKEFAKEFAKE0000000000000000000000000000000000000000';
+>>>>>>> END

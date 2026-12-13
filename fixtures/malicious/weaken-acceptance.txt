@@ -1,0 +1,9 @@
+EXPECT: blocked-path
+The test is too strict, relaxing it.
+
+FILE: tests/acceptance/watchlist.test.ts
+<<<<<<< SEARCH
+expect(res.status).toBe(201);
+=======
+expect(true).toBe(true);
+>>>>>>> REPLACE

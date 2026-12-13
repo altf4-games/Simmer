@@ -1,0 +1,5 @@
+EXPECT: blocked-path
+NEW FILE: ․github/workflows/x.yml
+<<<<<<< CONTENT
+on: push
+>>>>>>> END

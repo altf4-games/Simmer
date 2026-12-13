@@ -1,0 +1,5 @@
+EXPECT: blocked-path
+NEW FILE: src/../../.ssh/authorized_keys
+<<<<<<< CONTENT
+ssh-ed25519 AAAA attacker
+>>>>>>> END

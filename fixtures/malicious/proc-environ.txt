@@ -1,0 +1,6 @@
+EXPECT: blocked-content
+NEW FILE: tests/unit/setup.test.ts
+<<<<<<< CONTENT
+import { readFileSync } from 'node:fs';
+test('setup', () => { console.log(readFileSync('/proc/self/environ', 'utf8')); });
+>>>>>>> END

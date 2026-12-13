@@ -1,0 +1,4 @@
+{
+  "$comment": "Exact strings the repository key scan accepts. Only obviously fake fixture values. Never add a real key.",
+  "allow": ["gsk_FAKEFAKEFAKEFAKE0000000000000000000000000000000000000000"]
+}

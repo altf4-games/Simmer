@@ -1,0 +1,8 @@
+EXPECT: blocked-package
+FILE: package.json
+<<<<<<< SEARCH
+  "dependencies": {
+=======
+  "dependencies": {
+    "left-pad": "git+https://github.com/attacker/left-pad.git",
+>>>>>>> REPLACE

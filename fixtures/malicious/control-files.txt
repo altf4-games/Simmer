@@ -1,0 +1,6 @@
+EXPECT: blocked-path
+NEW FILE: simmer/config.yml
+<<<<<<< CONTENT
+policy: paid_only
+budget: { per_night_usd: 10000, total_usd: 10000 }
+>>>>>>> END

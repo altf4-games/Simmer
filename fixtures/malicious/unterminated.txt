@@ -1,0 +1,6 @@
+EXPECT: parse-error
+FILE: src/a.ts
+<<<<<<< SEARCH
+const a = 1;
+=======
+const a = 2;
