@@ -9,9 +9,9 @@ STATUS: IN PROGRESS
 ## Plan (in order)
 
 - [x] Repo scaffold, toolchain, docs skeleton
-- [ ] Phase 0: reality-check workflows (docker --network none, 5-tick dispatch chain), header capture script, RFC 8291 test
-- [ ] Phase 1: registry schema + providers.yml, ledger (windows, classification), `doctor`
-- [ ] Phase 2: edit format parser/applier, stories model, ladder, thin worker loop, checkpoints
+- [x] Phase 0: reality-check workflows written (BLOCKED from running: Actions billing on the account), header captures done for Groq/Gemini/OpenRouter. RFC 8291 test comes with Phase 6.
+- [x] Phase 1: registry schema + providers.yml, ledger (windows, classification). `doctor` comes with the CLI.
+- [~] Phase 2: edit format, stories model, ladder, router, money caps DONE. Next: provider adapters, prompt builder, tick planner, actions I/O.
 - [ ] Phase 3: three-job workflow templates, path allowlist, key scanner, package gate, malicious fixtures
 - [ ] Phase 4: scheduler (next_wake, chain dispatch, cron layers, pinger worker), kill switch
 - [ ] Phase 4b: money budgets, policy, anthropic_api + claude_code_cli adapters, limit-text parser
