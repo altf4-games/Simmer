@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync, realpathSync } from 'node:fs';
+import { dirname, join, sep } from 'node:path';
 import { BRAND } from '@simmer/core';
 
 /**
@@ -57,6 +59,79 @@ export function dockerArgs(s: SandboxSpec): string[] {
   ];
 }
 
+/**
+ * Second backend, for Linux machines without Docker (no root needed): unprivileged user, mount,
+ * network and PID namespaces. The command runs in a fresh root holding only the system
+ * directories (read-only), the Node install (read-only), the dependencies (read-only) and the
+ * workspace (read-write), each at its own absolute path so symlinks still resolve. Home, other
+ * files in /tmp, credentials and the parent environment are not there at all. The network
+ * namespace has only a downed loopback. Weaker than Docker: no memory or pid limits (the timeout
+ * still applies), and system directories are readable.
+ */
+export const NAMESPACE_SCRIPT = `set -e
+WORK=$1; shift; RO=$1; shift
+R=/mnt
+mount -t tmpfs -o size=64m tmpfs "$R"
+for d in /usr /bin /lib /lib64 /lib32 /sbin /etc; do
+  [ -e "$d" ] || continue
+  if [ -L "$d" ]; then ln -s "$(readlink "$d")" "$R$d"
+  else mkdir -p "$R$d"; mount --rbind "$d" "$R$d"; mount -o remount,bind,ro "$R$d" 2>/dev/null || true; fi
+done
+mkdir -p "$R/proc" "$R/dev" "$R/tmp"
+mount -t proc proc "$R/proc"
+mount --rbind /dev "$R/dev"
+mount -t tmpfs -o size=256m tmpfs "$R/tmp"
+mkdir -p "$R$WORK"; mount --bind "$WORK" "$R$WORK"
+OLDIFS=$IFS; IFS=:
+for p in $RO; do
+  [ -n "$p" ] && [ -e "$p" ] || continue
+  mkdir -p "$R$p"; mount --bind "$p" "$R$p"; mount -o remount,bind,ro "$R$p"
+done
+IFS=$OLDIFS
+cd /
+exec chroot "$R" /usr/bin/env -i PATH="$SBX_PATH" HOME=/tmp CI=1 NODE_OPTIONS=--max-old-space-size=1536 /bin/sh -c 'cd "$0" && exec "$@"' "$WORK" "$@"`;
+
+export function namespaceArgs(s: SandboxSpec, readOnly: string[]): string[] {
+  return [
+    '--user',
+    '--map-root-user',
+    '--net',
+    '--mount',
+    '--pid',
+    '--fork',
+    '--kill-child',
+    'sh',
+    '-c',
+    NAMESPACE_SCRIPT,
+    'sandbox',
+    s.workspace,
+    readOnly.join(':'),
+    ...s.command,
+  ];
+}
+
+/** Paths the test command needs read-only: Node itself, and dependencies living outside the workspace. */
+export function namespaceReadOnly(workspace: string): string[] {
+  const nodeDir = dirname(dirname(realpathSync(process.execPath)));
+  const out = new Set<string>([nodeDir]);
+  const nm = join(workspace, 'node_modules');
+  if (existsSync(nm)) {
+    const real = realpathSync(nm);
+    out.add(real.startsWith(workspace + sep) ? nm : real);
+  }
+  return [...out].filter((p) => !p.includes(':'));
+}
+
+let nsProbe: boolean | null = null;
+export function namespaceAvailable(): boolean {
+  if (process.platform !== 'linux') return false;
+  nsProbe ??=
+    spawnSync('unshare', ['--user', '--map-root-user', '--net', '--mount', 'true'], {
+      timeout: 10_000,
+    }).status === 0;
+  return nsProbe;
+}
+
 export interface SandboxResult {
   exitCode: number;
   stdout: string;
@@ -96,11 +171,30 @@ export function runSandboxed(
       sandboxed: true,
     };
   }
+  if (env[`${BRAND.envPrefix}SANDBOX`] !== 'docker-only' && namespaceAvailable()) {
+    const ro = namespaceReadOnly(s.workspace);
+    const r = spawnSync('unshare', namespaceArgs(s, ro), {
+      encoding: 'utf8',
+      timeout: timeoutMs,
+      maxBuffer: 32 * 1024 * 1024,
+      env: {
+        PATH: process.env.PATH ?? '/usr/bin:/bin',
+        SBX_PATH: `${dirname(realpathSync(process.execPath))}:/usr/bin:/bin`,
+      },
+    });
+    return {
+      exitCode: r.status ?? 1,
+      stdout: r.stdout ?? '',
+      stderr: r.stderr ?? '',
+      timedOut: r.signal === 'SIGTERM',
+      sandboxed: true,
+    };
+  }
   if (env[`${BRAND.envPrefix}UNSAFE_NO_SANDBOX`] !== '1') {
     return {
       exitCode: 125,
       stdout: '',
-      stderr: `Docker is not available, so generated code cannot be tested in the sandbox. Install Docker, or for local development only set ${BRAND.envPrefix}UNSAFE_NO_SANDBOX=1.`,
+      stderr: `No sandbox is available (Docker, or Linux user namespaces), so generated code cannot be tested safely. Install Docker, or for local development only set ${BRAND.envPrefix}UNSAFE_NO_SANDBOX=1.`,
       timedOut: false,
       sandboxed: false,
     };

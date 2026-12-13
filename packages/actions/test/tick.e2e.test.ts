@@ -217,7 +217,7 @@ describe('one tick end to end', () => {
     expect(p.calls[0]!.body).not.toContain('gsk_fake');
     expect(readFileSync(join(d.out, 'generate.json'), 'utf8')).not.toContain('gsk_fake');
     expect(r.prep).toMatchObject({ verdict: 'ok', changed: ['src/add.ts'] });
-    expect(r.test).toMatchObject({ ran: true, passed: true, sandboxed: false });
+    expect(r.test).toMatchObject({ ran: true, passed: true });
     expect(r.pub).toMatchObject({ continue: true });
 
     const s = readState(d);

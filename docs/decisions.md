@@ -104,3 +104,15 @@ Bun or Node 26. The dashboard needs boxes, meters, colour fallbacks and one redr
 is about 600 lines in `packages/cli/src/tui/` with no dependency. Inline output (scrollback kept),
 not fullscreen: Gemini CLI rolled back a fullscreen UI after complaints. NO_COLOR, FORCE_COLOR,
 `SIMMER_ASCII=1`, and plain output when stdout is not a terminal (Actions logs).
+
+## 2026-12-13: namespace sandbox when Docker is missing
+
+Docker is the test sandbox in Actions, but many laptops (and this build VM) have no Docker and no
+root. On Linux, unprivileged user, mount, network and PID namespaces give a usable second backend
+with no install: the test command runs in a fresh root holding only read-only system directories,
+the read-only Node install and dependencies, and the workspace. Home, other temp files, the parent
+environment and the network are absent; a test proves a probe cannot read a file outside the
+workspace, an inherited secret variable, or open a socket. It is weaker than Docker (no memory or
+pid limits; system directories are readable), and is documented as such. Order: Docker, then
+namespaces, then refuse unless SIMMER_UNSAFE_NO_SANDBOX=1. `SIMMER_SANDBOX=docker-only` disables
+the namespace backend.
