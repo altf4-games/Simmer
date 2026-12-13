@@ -341,6 +341,41 @@ describe('plan, start, stop in a real repo', () => {
     expect(readFileSync(join(dir, '.simmer/state/stories.json'), 'utf8')).toContain('S02');
   }, 60_000);
 
+  it('a plan with one blocked test file gets just that file rewritten (fits an 8K TPM)', async () => {
+    const dir = tempRepo();
+    runInit({ cwd: dir, visibility: 'public', timezone: 'UTC' });
+    vi.stubEnv('GROQ_API_KEY', 'gsk_test_only_not_a_real_key_000000');
+    const bad = PLAN.replace(
+      "test('creates', () => expect(createNote('a').text).toBe('a'));",
+      "test('creates', () => {\n  const env = { ...process.env };\n  expect(createNote('a').text).toBe('a');\n});",
+    );
+    const fixed =
+      "NEW FILE: tests/acceptance/notes.test.ts\n<<<<<<< CONTENT\nimport { test, expect } from 'vitest';\nimport { createNote } from '../../src/notes';\ntest('creates', () => expect(createNote('b').text).toBe('b'));\n>>>>>>> END";
+    const bodies: string[] = [];
+    const answers = [bad, fixed];
+    const f = (async (_u: unknown, init: { body: string }) => {
+      bodies.push(init.body);
+      return fakeFetch(answers[bodies.length - 1]!)('http://x');
+    }) as unknown as typeof fetch;
+    await runPlanCommand('a small notes API', {
+      cwd: dir,
+      yes: true,
+      fetchImpl: f,
+      sleep: async () => undefined,
+      now: Date.parse('2026-12-13T16:00:00Z'),
+    });
+    expect(bodies).toHaveLength(2);
+    const second = JSON.parse(bodies[1]!) as {
+      max_tokens: number;
+      messages: { content: string }[];
+    };
+    expect(second.max_tokens).toBe(2500);
+    expect(second.messages.at(-1)!.content).toContain('spreads process.env');
+    expect(second.messages.at(-1)!.content).not.toContain('skeleton.test.ts');
+    const work = join(dir, '.simmer/work/tests/acceptance/notes.test.ts');
+    expect(readFileSync(work, 'utf8')).toContain("createNote('b')");
+  }, 60_000);
+
   it('refuses harmful requests and writes nothing', async () => {
     const dir = tempRepo();
     await expect(

@@ -19,6 +19,8 @@ import {
   recipeText,
   type ModelRef,
   parsePlan,
+  problemFiles,
+  replaceTestFile,
   recordHttp,
   route,
   type ScopeTable,
@@ -195,12 +197,12 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
   const key = process.env[chosen.provider.key_env ?? ''] ?? '';
   const ref = chosen;
   let clock = now;
-  const ask = async (msgs: typeof messages) => {
+  const ask = async (msgs: typeof messages, maxTokens = maxOut) => {
     const now = clock;
     const res = await callModel({
       ref,
       messages: msgs,
-      maxTokens: maxOut,
+      maxTokens,
       key,
       ledger: ws.ledger,
       config: ws.config,
@@ -257,6 +259,43 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
   // much cheaper than a fresh plan.
   let text = await ask(messages);
   let plan = check(text);
+  const wait = async (tokens: number): Promise<boolean> => {
+    const gate = admit(ws.ledger, { provider: ref.provider, model: ref.model }, { tokens }, clock);
+    const ms = gate.ok ? 0 : gate.until ? gate.until - clock : Infinity;
+    if (ms > 120_000) return false;
+    if (ms > 0) {
+      info(c.dim(`waiting ${Math.ceil(ms / 1000)}s for the per-minute token limit to refill`));
+      await (opts.sleep ?? ((t: number) => new Promise((r) => setTimeout(r, t))))(ms + 1000);
+      clock += ms + 1000;
+    }
+    return true;
+  };
+  // Problems in one or two test files: ask for just those files again. A full repair resends the
+  // whole answer and cannot fit a free tier's per-minute token limit (Groq: 8K).
+  const files = plan.problems.length ? problemFiles(plan.problems) : null;
+  if (files && files.length <= 3) {
+    warn(
+      `${files.length === 1 ? 'one test file' : `${files.length} test files`} in the plan cannot be used (${plan.problems[0]}); asking for ${files.length === 1 ? 'it' : 'them'} again`,
+    );
+    for (const f of files) {
+      const old = plan.tests.get(f) ?? '';
+      const why = plan.problems.filter((x) => x.includes(f));
+      const msgs = [
+        messages[0]!,
+        {
+          role: 'user' as const,
+          content: `This acceptance test from your plan cannot be used:\n- ${why.join('\n- ')}\nRewrite the whole file so it tests the same behaviour without the problem. Answer with exactly one block:\nNEW FILE: ${f}\n<<<<<<< CONTENT\n...\n>>>>>>> END\n\nThe file was:\n${old.slice(0, 6000)}`,
+        },
+      ];
+      const fileOut = 2500;
+      if (!(await wait(Math.ceil((messages[0]!.content.length + old.length) / 3) + 200 + fileOut)))
+        break;
+      const answer = await ask(msgs, fileOut);
+      const m = new RegExp(`<<<<<<< CONTENT\\n([\\s\\S]*?)\\n>>>>>>> (?:END|REPLACE)`).exec(answer);
+      if (m) text = replaceTestFile(text, f, m[1]!);
+    }
+    plan = check(text);
+  }
   // The first answer used most of a per-minute token window; wait (briefly) for it to refill.
   const need = { tokens: promptTokens + Math.min(12_000, text.length / 3) + maxOut };
   const gate = admit(ws.ledger, { provider: ref.provider, model: ref.model }, need, clock);

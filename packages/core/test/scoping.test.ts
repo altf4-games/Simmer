@@ -162,3 +162,26 @@ test('add', () => expect(addCard([], 'x')).toHaveLength(1));
     expect(await specHash('x')).toMatch(/^sha256:[0-9a-f]{64}$/);
   });
 });
+
+import { problemFiles, replaceTestFile } from '../src/loop/planner.ts';
+
+describe('targeted plan repair', () => {
+  it('finds the test files a plan problem is about, or null for plan-wide problems', () => {
+    expect(
+      problemFiles([
+        'blocked content in tests/acceptance/s01-skeleton.test.ts:36: spreads process.env into output',
+        'tests/acceptance/s03.test.ts: has no assertions',
+      ]),
+    ).toEqual(['tests/acceptance/s01-skeleton.test.ts', 'tests/acceptance/s03.test.ts']);
+    expect(problemFiles(['stories depend on each other in a cycle: S01 -> S02'])).toBeNull();
+    expect(problemFiles([])).toBeNull();
+  });
+
+  it('swaps one test file in the answer and leaves the rest alone', () => {
+    const text = 'json\nNEW FILE: tests/acceptance/a.test.ts\n<<<<<<< CONTENT\nold a\n>>>>>>> END\nNEW FILE: tests/acceptance/b.test.ts\n<<<<<<< CONTENT\nold b\n>>>>>>> END\n';
+    const out = replaceTestFile(text, 'tests/acceptance/a.test.ts', 'new a\nline 2\n');
+    expect(out).toContain('<<<<<<< CONTENT\nnew a\nline 2\n>>>>>>> END\nNEW FILE: tests/acceptance/b.test.ts');
+    expect(out).toContain('old b');
+    expect(replaceTestFile(text, 'tests/acceptance/zz.test.ts', 'x')).toBe(text);
+  });
+});
