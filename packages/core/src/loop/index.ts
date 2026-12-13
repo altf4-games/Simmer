@@ -3,3 +3,4 @@ export * from './router.ts';
 export * from './prompt.ts';
 export * from './tick.ts';
 export * from './planner.ts';
+export * from './repoMap.ts';

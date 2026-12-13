@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import {
   buildImplementerPrompt,
+  importHints,
+  repoMap,
   findModel,
   redactKeys,
   scanForKeys,
@@ -77,8 +79,11 @@ export async function runGenerate(input: GenerateInput): Promise<GenerateOut> {
     failure: decision.feed_failure
       ? last?.result === 'parked'
         ? `Another model looked at this story and answered ${last.failure_excerpt ?? 'PARK'}. Check that yourself. If you agree, answer PARK: <why> too. If it can be done without special-casing the tests, implement it.`
-        : (last?.failure_excerpt ?? null)
+        : last?.failure_excerpt
+          ? [last.failure_excerpt, ...importHints(last.failure_excerpt, list)].join('\n\n')
+          : null
       : null,
+    repoMap: repoMap(repo),
     maxPromptTokens: decision.max_prompt ?? 4000,
     secrets: [input.key],
   });

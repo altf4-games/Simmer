@@ -48,6 +48,8 @@ export interface RepoFile {
 }
 
 export interface ImplementerPromptInput {
+  /** Compact exports/imports map of the source files (see repoMap). */
+  repoMap?: string;
   /** House rules from RECIPE.md, the same for every story (sent first, so the prefix caches). */
   guide?: string | null;
   story: Story;
@@ -105,6 +107,8 @@ export function buildImplementerPrompt(input: ImplementerPromptInput): BuiltProm
   head.push(
     `\nFiles in the repository${input.fileList.length > 300 ? ' (first 300)' : ''}:\n${list}`,
   );
+  if (input.repoMap?.trim())
+    head.push(`\nSource files, their exports and local imports:\n${input.repoMap}`);
 
   const system = SYSTEM;
   let used = estimateTokens(system) + estimateTokens(head.join('\n'));
