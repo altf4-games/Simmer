@@ -70,7 +70,7 @@ const trainsText: Record<string, string> = {
   yes: 'may train on it',
   no: 'no',
   no_without_permission: 'not without permission',
-  depends_on_settings: 'depends on settings',
+  depends: 'depends on settings',
 };
 
 export const REGISTRY = data as Provider[];
