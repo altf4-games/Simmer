@@ -29,7 +29,7 @@ const estimate = (() => {
   }
 })();
 const lines = renderDashboard(
-  makeTheme('truecolor'),
+  makeTheme(3),
   {
     repo: 'you/habit-tracker',
     version: '0.1.0',

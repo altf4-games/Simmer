@@ -1,10 +1,20 @@
 import { cpSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { BRAND } from '@simmer/core';
-import { runGenerate, runPlan, runPrepare, runPublish, runTest } from '@simmer/actions';
+import { BRAND, SHIPPED_REGISTRY } from '@simmer/core';
+import {
+  loadWorkspace,
+  runGenerate,
+  runPlan,
+  runPrepare,
+  runPublish,
+  runTest,
+} from '@simmer/actions';
 import { loadDotEnv } from '../env.ts';
 import { ensureWorktrees, repoRoot } from '../repo.ts';
-import { c, info, ok, warn } from '../ui.ts';
+import { restoreCursorOnExit } from '../tui/live.ts';
+import { theme } from '../tui/term.ts';
+import { TickView } from '../tui/tickView.ts';
+import { info, ok, warn } from '../ui.ts';
 
 export interface LocalRunOptions {
   cwd?: string;
@@ -14,7 +24,7 @@ export interface LocalRunOptions {
   noWait?: boolean;
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
  * `simmer run --local`: the same five stages as the Actions tick, run in sequence on this machine.
@@ -25,9 +35,27 @@ export async function runLocal(opts: LocalRunOptions): Promise<void> {
   const root = repoRoot(opts.cwd);
   loadDotEnv(root);
   const p = ensureWorktrees(root, { create: false });
+  const tz = loadWorkspace(root, p.state, SHIPPED_REGISTRY).config.schedule.timezone;
+  const view = new TickView(theme(), tz);
+  restoreCursorOnExit();
+  try {
+    await loop(opts, root, p, view, tz);
+  } finally {
+    view.close();
+  }
+}
+
+async function loop(
+  opts: LocalRunOptions,
+  root: string,
+  p: ReturnType<typeof ensureWorktrees>,
+  view: TickView,
+  tz: string,
+): Promise<void> {
   let ticks = 0;
   for (;;) {
     if (opts.maxTicks !== undefined && ticks >= opts.maxTicks) {
+      view.close();
       info(`stopping after ${ticks} tick(s) (--max-ticks)`);
       return;
     }
@@ -44,9 +72,12 @@ export async function runLocal(opts: LocalRunOptions): Promise<void> {
       now,
       runId,
     });
-    const label = `${c.dim(new Date(now).toLocaleTimeString())} tick ${ticks}`;
     if (d.kind === 'attempt') {
-      info(`${label}: ${d.story} on ${d.model} (${d.rung})`);
+      const title =
+        loadWorkspace(root, p.state, SHIPPED_REGISTRY).stories?.stories.find(
+          (s) => s.id === d.story,
+        )?.title ?? '';
+      const stage = view.attempt(d.story ?? '', title, d.model ?? '', d.rung ?? '', ticks);
       const key = d.key_env ? (process.env[d.key_env] ?? '') : '';
       await runGenerate({
         configDir: root,
@@ -57,9 +88,11 @@ export async function runLocal(opts: LocalRunOptions): Promise<void> {
         now,
         env: { CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID },
       });
+      stage('checking the patch');
       const scratch = join(p.out, 'workspace');
       cpSync(p.work, scratch, { recursive: true, filter: (src) => !src.endsWith('/node_modules') });
       const prep = await runPrepare({ workDir: scratch, outDir: p.out, now });
+      if (prep.verdict === 'ok') stage('running the tests in the sandbox');
       if (prep.verdict === 'ok')
         runTest({
           configDir: root,
@@ -78,7 +111,8 @@ export async function runLocal(opts: LocalRunOptions): Promise<void> {
       pushRemote: false,
       onContinue: () => undefined,
     });
-    info(`${label}: ${r.summary}`);
+    if (d.kind === 'attempt' || r.continue)
+      view.result(r.summary, now, d.kind === 'attempt' ? (d.model ?? undefined) : undefined);
     // Keep this tick's artifacts (decision, answer, test output) for `simmer story` and debugging.
     cpSync(p.out, join(p.root, `.${BRAND.bin}`, 'runs', runId), {
       recursive: true,
@@ -89,17 +123,26 @@ export async function runLocal(opts: LocalRunOptions): Promise<void> {
     // A per-minute window refills in seconds: wait it out even with --no-wait.
     if (d.kind === 'sleep' && d.until && (!opts.noWait || waitMs <= 5 * 60_000)) {
       const ms = Math.max(5_000, waitMs + 1_000);
-      warn(
-        `every usable model is waiting for a reset; sleeping ${ms < 120_000 ? `${Math.round(ms / 1000)}s` : `${Math.round(ms / 60_000)} min`} (Ctrl-C is safe: state is committed)`,
-      );
-      await sleep(ms);
+      await view.wait(Date.now() + ms, waitReason(d.reason), sleep);
       continue;
     }
+    view.close();
     if (d.kind === 'done')
       ok(`all stories are done. Review ${BRAND.workBranch} and REPORT.md in .${BRAND.bin}/state.`);
+    else if (d.kind === 'sleep' && d.until)
+      warn(
+        `resting until ${new Date(Date.parse(d.until)).toLocaleString('en-GB', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit' })}: ${waitReason(d.reason)}. Run again then, or let the workflow wake it.`,
+      );
     else warn(`stopped: ${d.reason ?? d.kind}`);
     return;
   }
+}
+
+/** "tpm has no headroom until 2026-…Z" -> "tpm has no headroom": the countdown shows the time. */
+function waitReason(reason: string | null | undefined): string {
+  return (reason ?? 'every usable model is resting')
+    .replace(/\s*until \d{4}-\S+/g, '')
+    .replace(/^sleeping:?\s*/, '');
 }
 
 function keepRecentRuns(dir: string, keep: number): void {

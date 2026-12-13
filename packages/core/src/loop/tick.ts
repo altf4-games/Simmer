@@ -218,7 +218,8 @@ export function describeDecision(d: TickDecision): string {
     case 'stopped':
       return `stopped: ${d.reason}`;
     case 'sleep':
-      return `sleeping until ${iso(d.until)}: ${d.reason}`;
+      // A stored next_wake_reason is itself a description: do not nest "sleeping until" twice.
+      return `sleeping until ${iso(d.until)}: ${d.reason.replace(/^(?:sleeping until \S+: )+/, '')}`;
     case 'done':
       return 'all stories finished';
     case 'blocked':

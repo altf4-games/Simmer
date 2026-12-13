@@ -58,3 +58,15 @@ describe('suspect tests', () => {
     expect(suspectTest([att('groq/a', typeErr), att('groq/b', typeErr)])).toBeNull();
   });
 });
+
+import { describeDecision } from '../src/loop/tick.ts';
+
+describe('decision text', () => {
+  it('does not nest "sleeping until" when the reason came from a stored next_wake_reason', () => {
+    const until = Date.parse('2026-12-14T16:30:00Z');
+    const stored = 'sleeping until 2026-12-14T16:30:00.000Z: reached 80 ticks tonight';
+    expect(describeDecision({ kind: 'sleep', until, reason: stored } as never)).toBe(
+      'sleeping until 2026-12-14T16:30:00.000Z: reached 80 ticks tonight',
+    );
+  });
+});
