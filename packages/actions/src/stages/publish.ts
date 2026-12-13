@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  redactKeys,
   type Attempt,
   BRAND,
   checkCredits,
@@ -458,7 +459,11 @@ async function applyAttempt(
     story.attempts.push({
       ...base,
       result,
-      failure_excerpt: `Your previous answer was rejected:\n- ${problems.slice(0, 8).join('\n- ')}`,
+      failure_excerpt: `Your previous answer was rejected:\n- ${problems.slice(0, 8).join('\n- ')}${
+        result === 'malformed' && gen.text
+          ? `\n\nIt began:\n${redactKeys(gen.text.trim()).slice(0, 600)}${gen.text.length > 600 ? '\n…' : ''}`
+          : ''
+      }`,
     });
     if (result === 'blocked')
       note(state, 'warn', `${story.id}: blocked edit from ${gen.model}: ${problems[0]}`, input.now);

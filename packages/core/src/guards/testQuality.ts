@@ -52,6 +52,15 @@ export function lintAcceptanceTest(
     !/useFakeTimers|setSystemTime|vi\.mock|seed/.test(src)
   )
     warnings.push(`${name} uses the clock or randomness without fakes; it may be flaky`);
+  const hooks = ['afterAll', 'afterEach', 'beforeAll', 'beforeEach', 'vi'].filter(
+    (h) =>
+      new RegExp(`\\b${h}\\s*[.(]`).test(src) &&
+      !new RegExp(`import\\s*\\{[^}]*\\b${h}\\b[^}]*\\}\\s*from\\s*['"]vitest['"]`).test(src),
+  );
+  if (hooks.length)
+    warnings.push(
+      `${name} uses ${hooks.join(', ')} without importing ${hooks.length === 1 ? 'it' : 'them'} from vitest; it needs globals: true in the vitest config`,
+    );
   if (/\bsetTimeout\s*\(|\bsleep\s*\(/.test(src) && !/useFakeTimers/.test(src))
     warnings.push(`${name} waits on real timers; it may be slow or flaky`);
   return { problems, warnings };

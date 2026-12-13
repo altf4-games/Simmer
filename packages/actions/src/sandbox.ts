@@ -19,6 +19,12 @@ export interface SandboxSpec {
   pids?: number;
 }
 
+/** Writable cache folders inside the otherwise read-only node_modules (created by prepare). */
+export const CACHE_DIRS = ['node_modules/.vite', 'node_modules/.cache'];
+export function cacheDirs(workspace: string): string[] {
+  return CACHE_DIRS.filter((d) => existsSync(join(workspace, d)));
+}
+
 export function dockerArgs(s: SandboxSpec): string[] {
   return [
     'run',
@@ -43,9 +49,10 @@ export function dockerArgs(s: SandboxSpec): string[] {
     // The workspace is a disposable copy: writable for test output and caches.
     '-v',
     `${s.workspace}:/work:rw`,
-    // Installed dependencies are read-only.
+    // Installed dependencies are read-only, except tool caches (vitest writes node_modules/.vite).
     '-v',
     `${s.workspace}/node_modules:/work/node_modules:ro`,
+    ...cacheDirs(s.workspace).flatMap((d) => ['-v', `${s.workspace}/${d}:/work/${d}:rw`]),
     '-w',
     '/work',
     '-e',
@@ -69,7 +76,7 @@ export function dockerArgs(s: SandboxSpec): string[] {
  * still applies), and system directories are readable.
  */
 export const NAMESPACE_SCRIPT = `set -e
-WORK=$1; shift; RO=$1; shift
+WORK=$1; shift; RO=$1; shift; RW=$1; shift
 R=/mnt
 mount -t tmpfs -o size=64m tmpfs "$R"
 for d in /usr /bin /lib /lib64 /lib32 /sbin /etc; do
@@ -86,6 +93,10 @@ OLDIFS=$IFS; IFS=:
 for p in $RO; do
   [ -n "$p" ] && [ -e "$p" ] || continue
   mkdir -p "$R$p"; mount --bind "$p" "$R$p"; mount -o remount,bind,ro "$R$p"
+done
+for p in $RW; do
+  [ -n "$p" ] && [ -d "$p" ] || continue
+  mount --bind "$p" "$R$p"
 done
 IFS=$OLDIFS
 cd /
@@ -106,6 +117,9 @@ export function namespaceArgs(s: SandboxSpec, readOnly: string[]): string[] {
     'sandbox',
     s.workspace,
     readOnly.join(':'),
+    cacheDirs(s.workspace)
+      .map((d) => join(s.workspace, d))
+      .join(':'),
     ...s.command,
   ];
 }

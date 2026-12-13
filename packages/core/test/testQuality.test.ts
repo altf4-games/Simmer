@@ -42,7 +42,7 @@ describe('acceptance test lint', () => {
       `${GOOD}\ntest('t', () => expect(stamp(Date.now())).toBeTruthy());`,
     ).warnings;
     expect(w.join()).toMatch(/clock or randomness/);
-    const faked = `${GOOD}\nvi.useFakeTimers();\ntest('t', () => expect(stamp(Date.now())).toBeTruthy());`;
+    const faked = `${GOOD.replace('import { expect, test }', 'import { expect, test, vi }')}\nvi.useFakeTimers();\ntest('t', () => expect(stamp(Date.now())).toBeTruthy());`;
     expect(lintAcceptanceTest('t.test.ts', faked).warnings).toEqual([]);
     expect(
       lintAcceptanceTest(
@@ -50,6 +50,18 @@ describe('acceptance test lint', () => {
         "import { expect, test } from 'vitest';\ntest('t', () => expect([1].length).toBe(1));",
       ).warnings.join(),
     ).toMatch(/does not import/);
+  });
+
+  it('warns when hooks are used without an import (needs vitest globals)', () => {
+    const t = GOOD.replace('test(', 'afterAll(() => {});\ntest(');
+    expect(lintAcceptanceTest('t.test.ts', t).warnings.join()).toMatch(
+      /afterAll without importing it/,
+    );
+    const ok = t.replace(
+      "import { expect, test } from 'vitest';",
+      "import { afterAll, expect, test } from 'vitest';",
+    );
+    expect(lintAcceptanceTest('t.test.ts', ok).warnings).toEqual([]);
   });
 
   it('accepts CLI tests that spawn the program instead of importing it', () => {

@@ -317,6 +317,30 @@ describe('plan, start, stop in a real repo', () => {
     await expect(runPlanCommand('', { cwd: dir, yes: true })).rejects.toThrow(/cannot be used yet/);
   });
 
+  it('a broken first plan gets one repair round with the problems, and the repair is used', async () => {
+    const dir = tempRepo();
+    runInit({ cwd: dir, visibility: 'public', timezone: 'UTC' });
+    vi.stubEnv('GROQ_API_KEY', 'gsk_test_only_not_a_real_key_000000');
+    const bodies: string[] = [];
+    const answers = ['```json\n{"spec": "a notes api with tests and more"}\n```', PLAN];
+    const f = (async (_u: unknown, init: { body: string }) => {
+      bodies.push(init.body);
+      return fakeFetch(answers[bodies.length - 1]!)('http://x');
+    }) as unknown as typeof fetch;
+    const slept: number[] = [];
+    await runPlanCommand('a small notes API', {
+      cwd: dir,
+      yes: true,
+      fetchImpl: f,
+      sleep: async (ms) => void slept.push(ms),
+      now: Date.parse('2026-12-13T16:00:00Z'),
+    });
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toContain('That answer cannot be used');
+    expect(bodies[1]).toMatch(/stories/);
+    expect(readFileSync(join(dir, '.simmer/state/stories.json'), 'utf8')).toContain('S02');
+  }, 60_000);
+
   it('refuses harmful requests and writes nothing', async () => {
     const dir = tempRepo();
     await expect(
@@ -331,7 +355,12 @@ describe('plan, start, stop in a real repo', () => {
     vi.stubEnv('GROQ_API_KEY', 'gsk_test_only_not_a_real_key_000000');
     const evil = `${PLAN}\nNEW FILE: .github/workflows/evil.yml\n<<<<<<< CONTENT\non: push\n>>>>>>> END\n`;
     await expect(
-      runPlanCommand('a small notes API', { cwd: dir, yes: true, fetchImpl: fakeFetch(evil) }),
+      runPlanCommand('a small notes API', {
+        cwd: dir,
+        yes: true,
+        fetchImpl: fakeFetch(evil),
+        sleep: async () => undefined,
+      }),
     ).rejects.toThrow(/only create files under tests\/acceptance/);
     expect(() => statSync(join(dir, '.simmer/state/stories.json'))).toThrow();
   }, 60_000);

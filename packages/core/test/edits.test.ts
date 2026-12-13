@@ -147,3 +147,29 @@ describe('validatePatch', () => {
     expect(v.verdict).toBe('malformed');
   });
 });
+
+describe('lenient parsing of common weak-model mixups (seen live on qwen3.8-27b)', () => {
+  it('FILE: + CONTENT ... ======= >>>>>>> REPLACE is a whole-file write', () => {
+    const t =
+      'FILE: package.json\n<<<<<<< CONTENT\n{"name":"wc"}\n=======\n>>>>>>> REPLACE\n\nFILE: src/cli.ts\n<<<<<<< CONTENT\nexport const run = () => 0;\n=======\n>>>>>>> REPLACE\n';
+    const r = parseEdits(t);
+    expect(r.errors).toEqual([]);
+    expect(r.edits).toEqual([
+      { kind: 'create', path: 'package.json', content: '{"name":"wc"}\n' },
+      { kind: 'create', path: 'src/cli.ts', content: 'export const run = () => 0;\n' },
+    ]);
+  });
+
+  it('NEW FILE closed with >>>>>>> REPLACE instead of END still works', () => {
+    expect(parseEdits('NEW FILE: a.ts\n<<<<<<< CONTENT\nx\n>>>>>>> REPLACE\n').edits).toEqual([
+      { kind: 'create', path: 'a.ts', content: 'x\n' },
+    ]);
+  });
+
+  it('a ======= inside the content is kept unless it is the last line', () => {
+    const r = parseEdits(
+      'NEW FILE: notes.md\n<<<<<<< CONTENT\ntitle\n=======\nbody\n>>>>>>> END\n',
+    );
+    expect(r.edits[0]).toMatchObject({ content: 'title\n=======\nbody\n' });
+  });
+});

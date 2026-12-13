@@ -97,6 +97,18 @@ export function parseEdits(text: string): ParseResult {
     return { body, end: j, hit: null };
   };
 
+  /** A CONTENT body up to >>>>>>> END (or REPLACE), dropping a stray ======= just before it. */
+  const readContent = (start: number): { content: string; end: number } | null => {
+    const r = readUntil(['>>>>>>> END', '>>>>>>> REPLACE'], start);
+    if (!r.hit) return null;
+    const body = [...r.body];
+    if (r.hit === '>>>>>>> REPLACE' || body.at(-1)?.trimEnd() === '=======') {
+      while (body.length && body.at(-1)!.trim() === '') body.pop();
+      if (body.at(-1)?.trimEnd() === '=======') body.pop();
+    }
+    return { content: joinBody(body), end: r.end };
+  };
+
   while (i < lines.length) {
     const line = lines[i] ?? '';
     const trimmed = line.trim();
@@ -112,12 +124,12 @@ export function parseEdits(text: string): ParseResult {
         i = j;
         continue;
       }
-      const r = readUntil(['>>>>>>> END'], j + 1);
-      if (!r.hit) {
+      const r = readContent(j + 1);
+      if (!r) {
         errors.push(`line ${j + 1}: CONTENT block for ${path} is never closed with >>>>>>> END`);
         break;
       }
-      edits.push({ kind: 'create', path, content: joinBody(r.body) });
+      edits.push({ kind: 'create', path, content: r.content });
       i = r.end + 1;
       continue;
     }
@@ -130,6 +142,21 @@ export function parseEdits(text: string): ParseResult {
     if ((m = FILE_RE.exec(trimmed))) {
       currentFile = cleanPath(m[1] ?? '');
       i++;
+      continue;
+    }
+    // Weak models mix the formats: FILE: followed by a CONTENT block (sometimes closed with
+    // "=======" and ">>>>>>> REPLACE"). The meaning is unambiguous, a whole-file write.
+    if (line.trimEnd() === '<<<<<<< CONTENT' && currentFile) {
+      const r = readContent(i + 1);
+      if (!r) {
+        errors.push(
+          `line ${i + 1}: CONTENT block for ${currentFile} is never closed with >>>>>>> END`,
+        );
+        break;
+      }
+      edits.push({ kind: 'create', path: currentFile, content: r.content });
+      currentFile = null;
+      i = r.end + 1;
       continue;
     }
     if (line.trimEnd() === '<<<<<<< SEARCH') {

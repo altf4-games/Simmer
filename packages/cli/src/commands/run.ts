@@ -1,4 +1,4 @@
-import { cpSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { BRAND } from '@simmer/core';
 import { runGenerate, runPlan, runPrepare, runPublish, runTest } from '@simmer/actions';
@@ -35,6 +35,7 @@ export async function runLocal(opts: LocalRunOptions): Promise<void> {
     const now = Date.now();
     const runId = `local-${now}`;
     rmSync(p.out, { recursive: true, force: true });
+    keepRecentRuns(join(p.root, `.${BRAND.bin}`, 'runs'), 20);
     const d = runPlan({
       configDir: root,
       stateDir: p.state,
@@ -78,11 +79,18 @@ export async function runLocal(opts: LocalRunOptions): Promise<void> {
       onContinue: () => undefined,
     });
     info(`${label}: ${r.summary}`);
+    // Keep this tick's artifacts (decision, answer, test output) for `simmer story` and debugging.
+    cpSync(p.out, join(p.root, `.${BRAND.bin}`, 'runs', runId), {
+      recursive: true,
+      filter: (src) => !src.includes(`${join(p.out, 'workspace')}`),
+    });
     if (r.continue) continue;
-    if (d.kind === 'sleep' && d.until && !opts.noWait) {
-      const ms = Math.max(30_000, Date.parse(d.until) - Date.now());
+    const waitMs = d.until ? Date.parse(d.until) - Date.now() : Infinity;
+    // A per-minute window refills in seconds: wait it out even with --no-wait.
+    if (d.kind === 'sleep' && d.until && (!opts.noWait || waitMs <= 5 * 60_000)) {
+      const ms = Math.max(5_000, waitMs + 1_000);
       warn(
-        `every usable model is waiting for a reset; sleeping ${Math.round(ms / 60_000)} min (Ctrl-C is safe: state is committed)`,
+        `every usable model is waiting for a reset; sleeping ${ms < 120_000 ? `${Math.round(ms / 1000)}s` : `${Math.round(ms / 60_000)} min`} (Ctrl-C is safe: state is committed)`,
       );
       await sleep(ms);
       continue;
@@ -92,4 +100,11 @@ export async function runLocal(opts: LocalRunOptions): Promise<void> {
     else warn(`stopped: ${d.reason ?? d.kind}`);
     return;
   }
+}
+
+function keepRecentRuns(dir: string, keep: number): void {
+  if (!existsSync(dir)) return;
+  const runs = readdirSync(dir).sort();
+  for (const old of runs.slice(0, Math.max(0, runs.length - keep + 1)))
+    rmSync(join(dir, old), { recursive: true, force: true });
 }

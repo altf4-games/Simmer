@@ -159,11 +159,22 @@ export function runTest(input: TestInput): TestOut {
     passed,
     sandboxed: r.sandboxed,
     exit_code: r.exitCode,
-    failed_tests:
-      json?.failed ?? (r.exitCode === 0 ? [] : ['(test run failed before reporting results)']),
+    failed_tests: passed
+      ? []
+      : json?.failed.length
+        ? json.failed
+        : [`(the test run itself failed: ${crashLine(raw)})`],
     output_excerpt: excerpt,
     files,
     duration_ms: duration,
     flaky,
   });
+}
+
+/** First error line of a run that crashed outside any test (config error, missing module...). */
+export function crashLine(output: string): string {
+  // eslint-disable-next-line no-control-regex
+  const plain = output.replace(/\x1b\[[0-9;]*m/g, '');
+  const m = /^\s*((?:\w*Error|Error)\b[^\n]{0,200})/m.exec(plain);
+  return (m?.[1] ?? 'no output').trim();
 }

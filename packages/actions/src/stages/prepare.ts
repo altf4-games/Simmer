@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   DEFAULT_GATE,
@@ -13,6 +13,7 @@ import { artifactPath, GenerateOut, type PrepareOut } from '../artifacts.ts';
 import { readJson, writeJson, writeText } from '../files.ts';
 import { fetchPackageMeta } from '../npm.ts';
 import { readRepoFile } from '../repoView.ts';
+import { CACHE_DIRS } from '../sandbox.ts';
 
 /**
  * Prepare stage: no secrets, network allowed. Validates the model's edits (path allowlist,
@@ -133,6 +134,9 @@ export async function runPrepare(input: PrepareInput): Promise<PrepareOut> {
       });
     }
   }
+  // Tests run with node_modules read-only; give tools their cache folders, mounted writable.
+  if (existsSync(join(input.workDir, 'node_modules')))
+    for (const d of CACHE_DIRS) mkdirSync(join(input.workDir, d), { recursive: true });
   return done({ verdict: 'ok', problems: [], changed, deleted, dependencies: deps, install });
 }
 

@@ -2,6 +2,7 @@ import { createInterface } from 'node:readline/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import {
+  admit,
   BRAND,
   buildPlannerPrompt,
   classifyRequest,
@@ -48,6 +49,8 @@ export interface PlanOptions {
   cwd?: string;
   fetchImpl?: typeof fetch;
   now?: number;
+  /** Injected in tests; real sleeps otherwise. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export function printScope(scope: ScopeTable): void {
@@ -110,9 +113,11 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
   } else heading(`${BRAND.name} plan`);
   const s = classifyRequest(recipe ? recipeText(recipe) : request);
   if (s.refused) throw new CliError(s.refused);
-  if (recipe && s.brands.length) {
-    recipe = mapRecipe(recipe, (t) => classifyRequest(t).rewritten);
-    warn('brand names in the recipe were rewritten to generic ones');
+  if (recipe) {
+    if (s.brands.length) {
+      recipe = mapRecipe(recipe, (t) => classifyRequest(t).rewritten);
+      warn('brand names in the recipe were rewritten to generic ones');
+    }
   } else if (s.rewritten !== request) {
     warn(`rewritten to avoid brand names: "${s.rewritten}"`);
   }
@@ -188,57 +193,96 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
   }
   info(c.dim(`planning with ${chosen.key} (prompt ~${promptTokens} tokens, up to ${maxOut} out)`));
   const key = process.env[chosen.provider.key_env ?? ''] ?? '';
-  const res = await callModel({
-    ref: chosen,
-    messages,
-    maxTokens: maxOut,
-    key,
-    ledger: ws.ledger,
-    config: ws.config,
-    night: 'plan',
-    story: null,
-    now,
-    fetchImpl: opts.fetchImpl,
-    accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
-  });
-  if (!res.refused && res.status > 0) {
-    recordHttp(
-      ws.ledger,
-      { provider: chosen.provider, model: chosen.model },
-      {
-        status: res.status,
-        headers: res.headers,
-        body: res.body,
-        tokensUsed: res.usage?.total ?? 0,
-      },
+  const ref = chosen;
+  let clock = now;
+  const ask = async (msgs: typeof messages) => {
+    const now = clock;
+    const res = await callModel({
+      ref,
+      messages: msgs,
+      maxTokens: maxOut,
+      key,
+      ledger: ws.ledger,
+      config: ws.config,
+      night: 'plan',
+      story: null,
       now,
-      Math.random,
+      fetchImpl: opts.fetchImpl,
+      accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
+    });
+    if (!res.refused && res.status > 0) {
+      recordHttp(
+        ws.ledger,
+        { provider: ref.provider, model: ref.model },
+        {
+          status: res.status,
+          headers: res.headers,
+          body: res.body,
+          tokensUsed: res.usage?.total ?? 0,
+        },
+        now,
+        Math.random,
+      );
+    }
+    if (!res.ok || !res.text) {
+      if (!opts.dryRun)
+        saveState(p.state, {
+          stories: ws.stories,
+          ledger: ws.ledger,
+          state: ws.state,
+          progress: ws.progress,
+        });
+      throw new CliError(
+        `the planner call failed: ${res.refused ?? res.error ?? `HTTP ${res.status}`}. Try again later or with another provider key.`,
+      );
+    }
+    return res.text;
+  };
+  const check = (text: string) => {
+    const plan = parsePlan(text, opts.maxStories ?? 25);
+    const cycle = findCycle(plan.stories);
+    if (cycle) plan.problems.push(`stories depend on each other in a cycle: ${cycle.join(' -> ')}`);
+    plan.problems.push(
+      ...plan.stories.flatMap((st) =>
+        st.acceptance
+          .filter((t) => !plan.tests.has(t))
+          .map((t) => `${st.id} names ${t} but no test file was written`),
+      ),
     );
+    if (plan.stories.length === 0 && !plan.problems.length)
+      plan.problems.push('the plan has no stories');
+    return plan;
+  };
+  // Weak models often get the format almost right; one repair round with the exact problems is
+  // much cheaper than a fresh plan.
+  let text = await ask(messages);
+  let plan = check(text);
+  // The first answer used most of a per-minute token window; wait (briefly) for it to refill.
+  const need = { tokens: promptTokens + Math.min(12_000, text.length / 3) + maxOut };
+  const gate = admit(ws.ledger, { provider: ref.provider, model: ref.model }, need, clock);
+  const waitMs = gate.ok ? 0 : gate.until ? gate.until - clock : Infinity;
+  if (plan.problems.length && waitMs <= 120_000) {
+    warn(`the first plan was not usable (${plan.problems[0]}); asking the model to fix it`);
+    if (waitMs > 0) {
+      info(c.dim(`waiting ${Math.ceil(waitMs / 1000)}s for the per-minute token limit to refill`));
+      await (opts.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms))))(waitMs + 1000);
+      clock += waitMs + 1000;
+    }
+    text = await ask([
+      ...messages,
+      { role: 'assistant', content: text.slice(0, 12_000) },
+      {
+        role: 'user',
+        content: `That answer cannot be used:\n- ${[...new Set(plan.problems)].slice(0, 10).join('\n- ')}\nAnswer again with the complete plan in exactly the two-part format: the json block with "spec" and a "stories" array, then one NEW FILE block per acceptance test.`,
+      },
+    ]);
+    plan = check(text);
   }
-  if (!res.ok || !res.text) {
-    if (!opts.dryRun)
-      saveState(p.state, {
-        stories: ws.stories,
-        ledger: ws.ledger,
-        state: ws.state,
-        progress: ws.progress,
-      });
+  if (plan.problems.length) {
+    const raw = join(p.root, `.${BRAND.bin}`, 'plan-response.txt');
+    writeText(raw, text);
     throw new CliError(
-      `the planner call failed: ${res.refused ?? res.error ?? `HTTP ${res.status}`}. Try again later or with another provider key.`,
-    );
-  }
-  const plan = parsePlan(res.text, opts.maxStories ?? 25);
-  const cycle = findCycle(plan.stories);
-  if (cycle) plan.problems.push(`stories depend on each other in a cycle: ${cycle.join(' -> ')}`);
-  const missingTests = plan.stories.flatMap((st) =>
-    st.acceptance
-      .filter((t) => !plan.tests.has(t))
-      .map((t) => `${st.id} names ${t} but no test file was written`),
-  );
-  plan.problems.push(...missingTests);
-  if (plan.problems.length || plan.stories.length === 0) {
-    throw new CliError(
-      `the plan the model returned is not usable:\n  - ${plan.problems.slice(0, 10).join('\n  - ')}\nNothing was written. Run the command again; a different model may do better.`,
+      `the plan the model returned is not usable:\n  - ${[...new Set(plan.problems)].slice(0, 10).join('\n  - ')}\nNothing was written. The raw answer is in ${relative(p.root, raw)}. Run the command again; a different model may do better.`,
     );
   }
 
