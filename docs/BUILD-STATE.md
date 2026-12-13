@@ -11,15 +11,19 @@ STATUS: IN PROGRESS
 - [x] Repo scaffold, toolchain, docs skeleton
 - [x] Phase 0: reality-check workflows written (BLOCKED from running: Actions billing on the account), header captures done for Groq/Gemini/OpenRouter. RFC 8291 test comes with Phase 6.
 - [x] Phase 1: registry schema + providers.yml, ledger (windows, classification). `doctor` comes with the CLI.
-- [~] Phase 2: edit format, stories model, ladder, router, money caps DONE. Next: provider adapters, prompt builder, tick planner, actions I/O.
+- [x] Phase 2: edit format, stories, ladder, router, adapters, prompt, tick planner, actions stages (plan/generate/prepare/test/publish) with e2e tests
 - [ ] Phase 3: three-job workflow templates, path allowlist, key scanner, package gate, malicious fixtures
 - [ ] Phase 4: scheduler (next_wake, chain dispatch, cron layers, pinger worker), kill switch
 - [ ] Phase 4b: money budgets, policy, anthropic_api + claude_code_cli adapters, limit-text parser
-- [ ] Phase 5: estimator (Markov ladder, reset epochs, Monte Carlo P50/P80)
+- [x] Phase 5: estimator (calibration 83-93% on synthetic replays)
 - [ ] Phase 6: notify-worker (VAPID, RFC 8291 in Web Crypto, D1, rate limits), ntfy/Discord fallbacks
-- [ ] Phase 7: scoping flow, brand/refusal classifier, Stripe guard, CREDITS.md check
+- [x] Phase 7 core: classifier, scope tables, Stripe guard, CREDITS.md check, planner (CLI flow pending)
 - [ ] Phase 8: bake-off harness + benchmark method (live runs deferred)
 - [ ] Phase 9: CLI polish, README, docs site content, landing page (React/Vite), REPORT for the user
+
+## Next up
+
+CLI (commander) -> workflow templates -> notify-worker -> landing site -> README/docs -> bench harness -> morning summary.
 
 ## Notes for the next session
 
