@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+fixtures/
+CLAUDE.md
+dist/
+coverage/
+site/dist/
