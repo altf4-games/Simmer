@@ -80,7 +80,11 @@ export async function runGenerate(input: GenerateInput): Promise<GenerateOut> {
       ? last?.result === 'parked'
         ? `Another model looked at this story and answered ${last.failure_excerpt ?? 'PARK'}. Check that yourself. If you agree, answer PARK: <why> too. If it can be done without special-casing the tests, implement it.`
         : last?.failure_excerpt
-          ? [last.failure_excerpt, ...importHints(last.failure_excerpt, list)].join('\n\n')
+          ? [
+              ...regressionNote(last.tests_failed, story.acceptance),
+              last.failure_excerpt,
+              ...importHints(last.failure_excerpt, list),
+            ].join('\n\n')
           : null
       : null,
     repoMap: repoMap(repo),
@@ -216,4 +220,20 @@ function claudeAttempt(
     error: null,
     included_files: r.changed,
   });
+}
+
+/**
+ * Tests from earlier stories that the last attempt broke. In the first live run models kept
+ * breaking S01's skeleton test while working on later stories, and the bare failure did not say
+ * that it was a regression.
+ */
+export function regressionNote(failed: string[], acceptance: string[]): string[] {
+  const broken = failed.filter((t) => !acceptance.some((a) => t.startsWith(a)));
+  if (!broken.length) return [];
+  return [
+    `Your last change broke ${broken.length === 1 ? 'a test' : `${broken.length} tests`} from earlier stories that passed before it:\n${broken
+      .slice(0, 8)
+      .map((t) => `- ${t}`)
+      .join('\n')}\nKeep those passing: change the new code, not what they rely on.`,
+  ];
 }

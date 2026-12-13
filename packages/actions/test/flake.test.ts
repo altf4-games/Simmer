@@ -87,3 +87,26 @@ describe('a patch sent as a tool call', () => {
     });
   });
 });
+
+import { regressionNote } from '../src/stages/generate.ts';
+
+describe('regression feedback', () => {
+  it('names tests from earlier stories that the last attempt broke', () => {
+    const note = regressionNote(
+      [
+        'tests/acceptance/s01_skeleton.test.ts > S01 src/cli.ts exports a run helper',
+        'tests/acceptance/s03.test.ts > prints',
+      ],
+      ['tests/acceptance/s03.test.ts'],
+    );
+    expect(note).toHaveLength(1);
+    expect(note[0]).toContain('broke a test from earlier stories');
+    expect(note[0]).toContain(
+      '- tests/acceptance/s01_skeleton.test.ts > S01 src/cli.ts exports a run helper',
+    );
+    expect(note[0]).not.toContain('s03.test.ts');
+    expect(
+      regressionNote(['tests/acceptance/s03.test.ts > prints'], ['tests/acceptance/s03.test.ts']),
+    ).toEqual([]);
+  });
+});
