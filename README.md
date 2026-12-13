@@ -47,6 +47,7 @@ simmer story S04       # one story: its tests, every attempt, the last failure
 simmer retry S04       # put a parked story back in the queue, ladder from the start
 simmer skip S04        # park it yourself
 simmer completion zsh  # bash, zsh and fish
+simmer run --local     # run ticks on this machine, with a live line per tick and a countdown while quota refills
 ```
 
 Colour follows `NO_COLOR` and `FORCE_COLOR`. `SIMMER_ASCII=1` swaps the box drawing and symbols for plain ASCII.

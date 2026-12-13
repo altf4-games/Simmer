@@ -13,12 +13,37 @@ STATUS: IN PROGRESS
 - [x] Real local build of the wordcount-cli recipe on Groq free tier (about 80 ticks; namespace sandbox).
       It found and fixed: mixed edit formats, apply_patch answers, tool calls returned as HTTP 400,
       empty answers from reasoning, OTPM 429s, a missing vite cache dir, .js/.ts duplicate modules
-- [ ] Better landing page
-- [ ] Keep `./scripts/check.sh` green; commit and push often
+- [x] Landing page: 07:00 joins the night with the real `simmer status` output, a RECIPE.md section,
+      and an honest account of the first real night
+- [x] Suspect-test parking, regression feedback, in-night reset hint, live `run --local` view
+- [x] Registry: Cerebras trial needs a card; Cloudflare's strong coding models are paid-only (sourced)
+- [x] `./scripts/check.sh` green after every commit (386 tests)
+
+## Morning summary (improvement night)
+
+What changed, in the order you will notice it:
+
+1. **`simmer` looks like a real tool now.** With no arguments it shows a dashboard (stories,
+   quota bars from real headers, estimate, what needs you). `watch` is the same view, live.
+   `run --local` shows a spinner line per tick and a countdown while quota refills. No new
+   dependencies: the terminal UI is about 600 lines of our own code.
+2. **RECIPE.md** is the project brief (what to build, done means, never build, stack, house rules).
+   `simmer recipe --example wordcount-cli` writes one; `plan` reads it.
+3. **A real build ran** on this machine with only the free Groq key: 81 ticks, 51 model calls,
+   about 229K tokens, 3 of 7 stories passed. It found 9 bugs in Simmer, all fixed and tested. One
+   frozen test was simply wrong (it expected `hello.txt` for a full path); Simmer now spots that
+   pattern and parks the story with "the test may be wrong" instead of burning more calls.
+4. **Honesty checks**: models may answer `PARK: <why>`; tests that cannot fail are flagged at
+   planning; patches that special-case test values are rejected; flaky tests are rerun once.
+5. **Tests run without Docker** on Linux in an unprivileged namespace sandbox (no network, no
+   secrets, read-only system). Docker is still preferred when present.
+
+Nothing was deployed and GitHub CI was not touched. The "Needs a person" list below still holds.
+The research report is at `reports/Simmer CLI UX and features.md` (local only, gitignored).
 
 ## Built and tested
 
-All of this passes `./scripts/check.sh` (lint, typecheck, 298 tests in 22 files, action pins, key scan).
+All of this passes `./scripts/check.sh` (lint, typecheck, 386 tests, action pins, key scan).
 
 | Phase                | State                                                                                                                                                                                                                                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
