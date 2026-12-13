@@ -6,11 +6,13 @@ STATUS: IN PROGRESS
 
 ## Improvement night plan (user asked for 2-4+ more hours; do not touch GitHub CI)
 
-- [ ] Research (deep-research): CLI UX of Claude Code / OpenCode, competitors, free-tier changes, unique ideas
-- [ ] CLI look and feel: rich TUI (status line, spinners, boxes, colour, live tick view), `simmer` with no args = dashboard
-- [ ] QoL: `simmer logs`, `simmer watch`, `simmer explain <story>`, `simmer retry/skip <story>`, shell completion, `--json` output
-- [ ] New features from research
-- [ ] Real local test run building a small app with free keys (Docker-less: no unsafe execution of model code)
+- [x] Research (deep-research): report in `reports/` (gitignored, local only)
+- [x] CLI look and feel: zero-dependency TUI, dashboard, `simmer` with no args, live `watch`
+- [x] QoL: `log`, `watch`, `story`, `retry`, `skip`, shell completion, `--json`
+- [x] New features from research: RECIPE.md, PARK, test lint, special-casing check, flaky rerun, repo map
+- [x] Real local build of the wordcount-cli recipe on Groq free tier (about 80 ticks; namespace sandbox).
+      It found and fixed: mixed edit formats, apply_patch answers, tool calls returned as HTTP 400,
+      empty answers from reasoning, OTPM 429s, a missing vite cache dir, .js/.ts duplicate modules
 - [ ] Better landing page
 - [ ] Keep `./scripts/check.sh` green; commit and push often
 

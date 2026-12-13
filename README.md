@@ -25,6 +25,42 @@ npx simmer-cli start
 
 Each GitHub Actions run is one short tick: pick a story, ask a model for a patch, check it, run the tests, record the result. A passing story becomes a commit on the `simmer/work` branch. State lives in plain JSON and Markdown on the `simmer/state` branch, so you can read it, diff it and fix it by hand. When all quota is gone the tick writes `next_wake` and exits; scheduled runs that wake up early exit in seconds.
 
+## Tell it what you want: RECIPE.md
+
+A one-line request is enough to start, but a recipe gets you what you meant. `simmer recipe` writes `RECIPE.md` at the root of your repo: what to build, what done means, what never to build, the stack, and house rules. `simmer plan` with no request reads it, and the house rules are sent with every story.
+
+```sh
+npx simmer-cli recipe --example wordcount-cli   # or habit-api, reading-list; or plain `recipe` for a blank one
+npx simmer-cli recipe --check                    # shows what the planner will see
+npx simmer-cli plan
+```
+
+Keep it short and write it yourself. Context files written by a model tend to make agents worse, not better. See `docs/recipes.md`.
+
+## Watching it
+
+```sh
+simmer                 # the dashboard when a build exists, a getting-started guide when not
+simmer watch           # the same dashboard, live (q quits, r refreshes, l prints the recent log)
+simmer log -n 30       # what happened, newest last; --json for scripts
+simmer story S04       # one story: its tests, every attempt, the last failure
+simmer retry S04       # put a parked story back in the queue, ladder from the start
+simmer skip S04        # park it yourself
+simmer completion zsh  # bash, zsh and fish
+```
+
+Colour follows `NO_COLOR` and `FORCE_COLOR`. `SIMMER_ASCII=1` swaps the box drawing and symbols for plain ASCII.
+
+## When a story cannot be done
+
+The generator may answer `PARK: <why>` instead of a patch. When two different models say a story cannot be done, it is parked with their reason and the night moves on to stories that do not depend on it. Parked stories are in the morning report, never dropped.
+
+Three more checks keep "green" honest:
+
+- **Test lint** at planning time flags acceptance tests that cannot fail: no assertions, only literals, `.skip`, network calls.
+- **Special-casing check**: a patch that compares against the tests' own distinctive literals, or checks whether it is running under a test, is rejected and the model is told to implement the general behaviour.
+- **Flaky tests**: failing test files are run once more. A test from an earlier story that passes on the rerun counts as flaky and is reported; the current story's own tests must pass cleanly.
+
 ## The safety split
 
 Each tick runs as separate jobs so that no job holds a secret and also runs untrusted code:
@@ -61,7 +97,9 @@ Pick one or more: web push through the relay in `packages/notify-worker` (you de
 
 ## Running on your own machine
 
-`simmer run --local` runs the same stages in a loop on your computer, with keys from your shell or a `.env` file in the repo (keep it out of git). Tests still run in Docker with no network. On a laptop, waiting for a reset inside the process is fine.
+`simmer run --local` runs the same stages in a loop on your computer, with keys from your shell or a `.env` file in the repo (keep it out of git). On a laptop, waiting for a reset inside the process is fine.
+
+Tests still run with no network and no secrets. Docker is used when it is available. On Linux without Docker, Simmer uses an unprivileged namespace sandbox (`unshare`): no network, a read-only view of the system, only the project directory writable, and none of your environment variables or home directory visible. Docker is the stronger of the two. Set `SIMMER_SANDBOX=docker-only` to refuse the namespace sandbox. If neither is available, tests do not run.
 
 ## Repository layout
 
