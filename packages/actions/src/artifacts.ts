@@ -84,6 +84,8 @@ export const TestOut = z.object({
   output_excerpt: z.string(),
   files: z.array(z.string()),
   duration_ms: z.number().int(),
+  /** Tests that failed and then passed on an immediate rerun. */
+  flaky: z.array(z.string()).default([]),
 });
 export type TestOut = z.infer<typeof TestOut>;
 

@@ -469,6 +469,14 @@ async function applyAttempt(
       continue: true,
     };
   }
+  if (test?.flaky.length) {
+    note(
+      state,
+      'warn',
+      `flaky test${test.flaky.length === 1 ? '' : 's'} (failed, then passed on a rerun): ${test.flaky.slice(0, 3).join('; ')}`,
+      input.now,
+    );
+  }
   if (!test || !test.passed) {
     story.attempts.push({
       ...base,
