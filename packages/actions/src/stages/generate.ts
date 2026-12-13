@@ -61,6 +61,7 @@ export async function runGenerate(input: GenerateInput): Promise<GenerateOut> {
     fileList: list,
     files,
     lessons: ws.progress,
+    guide: ws.guide ?? null,
     failure: decision.feed_failure ? (last?.failure_excerpt ?? null) : null,
     maxPromptTokens: decision.max_prompt ?? 4000,
     secrets: [input.key],

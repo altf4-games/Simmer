@@ -83,3 +83,24 @@ routes to a subscription, whatever `claude.mode` says.
   Crypto. D1, not KV, for the reasons in CLAUDE.md section 9.
 - Screenshots of the site were taken with Playwright in a scratch folder; it is not a project
   dependency.
+
+## 2026-12-13: RECIPE.md as the project brief
+
+A one-line request leaves too much to a weak planner; the live Groq plan of "a tiny todo library"
+grew an API and a UI. `RECIPE.md` is a Markdown brief with loosely matched headings (only "What to
+build" required). Its must-haves replace the generic scope, its "Done means" examples are passed to
+the planner as test material, and it answers the scoping questions so `plan` asks none. The builder
+notes go to `guide.md` on the state branch and into every implementer prompt, near the start, so
+the prompt prefix is stable (Groq documents that cached prompt tokens do not count toward its rate
+limits for gpt-oss models; whether that holds on the free tier is unverified). Notes are capped at
+1,200 characters because a 2026 study of AGENTS.md-style files found LLM-written context files
+lowered success and raised cost by over 20%. Named RECIPE.md to fit the product name; the filename
+is the `RECIPE_FILE` constant.
+
+## 2026-12-13: terminal UI without Ink
+
+Research (reports/, not committed) found Ink 8 adds React and about 23 packages, and OpenTUI needs
+Bun or Node 26. The dashboard needs boxes, meters, colour fallbacks and one redrawable region, so it
+is about 600 lines in `packages/cli/src/tui/` with no dependency. Inline output (scrollback kept),
+not fullscreen: Gemini CLI rolled back a fullscreen UI after complaints. NO_COLOR, FORCE_COLOR,
+`SIMMER_ASCII=1`, and plain output when stdout is not a terminal (Actions logs).

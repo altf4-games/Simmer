@@ -4,7 +4,14 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
-import { Config, parseRegistry, SHIPPED_REGISTRY, State, Stories } from '@simmer/core';
+import {
+  Config,
+  parseRegistry,
+  RECIPE_EXAMPLES,
+  SHIPPED_REGISTRY,
+  State,
+  Stories,
+} from '@simmer/core';
 import { scanDir } from '../src/commands/action.ts';
 import { runStart, runStop } from '../src/commands/control.ts';
 import { unpinnedUses } from '../src/commands/doctor.ts';
@@ -15,6 +22,7 @@ import {
   runInit,
 } from '../src/commands/init.ts';
 import { runPlanCommand } from '../src/commands/plan.ts';
+import { runRecipe } from '../src/commands/recipe.ts';
 import { loadDotEnv } from '../src/env.ts';
 import { VERSION } from '../src/version.ts';
 
@@ -265,6 +273,49 @@ describe('plan, start, stop in a real repo', () => {
     st = State.parse(JSON.parse(readFileSync(join(state, 'state.json'), 'utf8')));
     expect(st.kill_switch).toMatchObject({ stopped: true, reason: 'going on holiday' });
   }, 60_000);
+
+  it('plans from RECIPE.md: its examples reach the planner, its house rules land in guide.md', async () => {
+    const dir = tempRepo();
+    runInit({ cwd: dir, visibility: 'public', timezone: 'UTC' });
+    vi.stubEnv('GROQ_API_KEY', 'gsk_test_only_not_a_real_key_000000');
+    writeFileSync(join(dir, 'RECIPE.md'), RECIPE_EXAMPLES['habit-api']!.text);
+    let sent = '';
+    const spy = (async (_u: unknown, init: { body: string }) => {
+      sent = init.body;
+      return fakeFetch(PLAN)('http://x');
+    }) as unknown as typeof fetch;
+    await runPlanCommand('', {
+      cwd: dir,
+      yes: true,
+      fetchImpl: spy,
+      now: Date.parse('2026-12-13T16:00:00Z'),
+    });
+    expect(sent).toContain('Check-ins on three consecutive local days');
+    expect(sent).toContain('Accounts or login');
+    expect(sent).toContain('Hono, SQLite via better-sqlite3');
+    expect(readFileSync(join(dir, '.simmer/state/guide.md'), 'utf8')).toMatch(/zod/);
+    expect(
+      execFileSync('git', ['log', '-1', '--format=%s'], {
+        cwd: join(dir, '.simmer/state'),
+        encoding: 'utf8',
+      }),
+    ).toContain('Habit tracker API');
+  }, 60_000);
+
+  it('with no request and no RECIPE.md, says how to write one', async () => {
+    const dir = tempRepo();
+    await expect(runPlanCommand('', { cwd: dir, yes: true })).rejects.toMatchObject({
+      message: expect.stringMatching(/write RECIPE.md/),
+      hint: expect.stringMatching(/simmer recipe/),
+    });
+  });
+
+  it('simmer recipe writes a template that plan refuses until it is filled in', async () => {
+    const dir = tempRepo();
+    runRecipe({ cwd: dir });
+    expect(readFileSync(join(dir, 'RECIPE.md'), 'utf8')).toContain('## What to build');
+    await expect(runPlanCommand('', { cwd: dir, yes: true })).rejects.toThrow(/cannot be used yet/);
+  });
 
   it('refuses harmful requests and writes nothing', async () => {
     const dir = tempRepo();

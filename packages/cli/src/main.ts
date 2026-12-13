@@ -1,5 +1,11 @@
 import { Command, Option } from 'commander';
-import { BRAND, parseRegistry, registryWarnings, SHIPPED_REGISTRY } from '@simmer/core';
+import {
+  BRAND,
+  parseRegistry,
+  RECIPE_FILE,
+  registryWarnings,
+  SHIPPED_REGISTRY,
+} from '@simmer/core';
 import { runAction } from './commands/action.ts';
 import { runEta, runReport, runResume, runStart, runStop } from './commands/control.ts';
 import { runLog, runRetry, runSkip, runStatus, runStory, runWatch } from './commands/dash.ts';
@@ -7,6 +13,7 @@ import { completionScript, runWelcome } from './commands/welcome.ts';
 import { runDoctor } from './commands/doctor.ts';
 import { runInit } from './commands/init.ts';
 import { runPlanCommand } from './commands/plan.ts';
+import { RECIPE_HELP, runRecipe } from './commands/recipe.ts';
 import { runLocal } from './commands/run.ts';
 import { c, CliError, hint } from './ui.ts';
 import { VERSION } from './version.ts';
@@ -46,17 +53,38 @@ export function buildProgram(): Command {
 
   program
     .command('plan')
-    .argument('<request...>', 'what to build, in plain words')
-    .description('scope the request, write a spec, stories and frozen acceptance tests')
+    .argument('[request...]', `what to build, in plain words (omit to read ${RECIPE_FILE})`)
+    .description(
+      `scope the request or ${RECIPE_FILE}, write a spec, stories and frozen acceptance tests`,
+    )
     .option('-a, --answer <text...>', 'answers to the scoping questions (skips the prompt)')
     .option('-y, --yes', 'no questions; replace an existing plan')
+    .option('--recipe <file>', `plan from this recipe file instead of ${RECIPE_FILE}`)
     .option('--max-stories <n>', 'story limit', (v) => Number.parseInt(v, 10))
     .option('--dry-run', 'show the plan without writing it')
     .action(
       (
         words: string[],
-        o: { answer?: string[]; yes?: boolean; maxStories?: number; dryRun?: boolean },
+        o: {
+          answer?: string[];
+          yes?: boolean;
+          maxStories?: number;
+          dryRun?: boolean;
+          recipe?: string;
+        },
       ) => runPlanCommand(words.join(' '), o),
+    );
+
+  program
+    .command('recipe')
+    .description(`write or check ${RECIPE_FILE}, the project brief that plan reads`)
+    .option('--check', 'show how the planner will read it')
+    .option('--example [name]', 'start from an example (no name lists them)')
+    .option('--force', 'overwrite an existing file')
+    .option('--file <path>', `another file instead of ${RECIPE_FILE}`)
+    .addHelpText('after', `\n${RECIPE_HELP}`)
+    .action((o: { check?: boolean; example?: string | true; force?: boolean; file?: string }) =>
+      runRecipe({ ...o, example: o.example === true ? '' : o.example }),
     );
 
   program

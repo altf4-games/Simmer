@@ -25,6 +25,8 @@ export const STATE_FILES = {
   state: 'state.json',
   progress: 'progress.md',
   report: 'REPORT.md',
+  /** House rules from the user's RECIPE.md, sent with every story. */
+  guide: 'guide.md',
 } as const;
 
 /** Files in the user's repo (default branch) under simmer/. */
@@ -112,6 +114,7 @@ export interface Workspace {
   state: State;
   progress: string;
   spec: string | undefined;
+  guide: string | undefined;
 }
 
 export function loadWorkspace(
@@ -130,6 +133,7 @@ export function loadWorkspace(
     state: readJson(p(STATE_FILES.state), State, emptyState),
     progress: readText(p(STATE_FILES.progress)) ?? '',
     spec: readText(p(STATE_FILES.spec)),
+    guide: readText(p(STATE_FILES.guide)),
   };
 }
 

@@ -48,6 +48,8 @@ export interface RepoFile {
 }
 
 export interface ImplementerPromptInput {
+  /** House rules from RECIPE.md, the same for every story (sent first, so the prefix caches). */
+  guide?: string | null;
   story: Story;
   acceptance: { path: string; content: string }[];
   fileList: string[];
@@ -83,6 +85,8 @@ export function buildImplementerPrompt(input: ImplementerPromptInput): BuiltProm
   const redact = (s: string) => redactKeys(s, { knownSecrets: input.secrets ?? [] });
   const head: string[] = [];
   head.push(`=== CONTEXT ===`);
+  if (input.guide?.trim())
+    head.push(`Project house rules (from the owner):\n${redact(input.guide).slice(0, 1200)}\n`);
   head.push(`Story ${input.story.id}: ${input.story.title}`);
   if (input.story.description) head.push(input.story.description);
   head.push(`\nAcceptance tests (read-only, must pass):`);

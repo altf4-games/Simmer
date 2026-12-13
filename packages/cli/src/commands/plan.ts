@@ -1,5 +1,6 @@
 import { createInterface } from 'node:readline/promises';
-import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import {
   BRAND,
   buildPlannerPrompt,
@@ -7,6 +8,14 @@ import {
   emptyState,
   estimateTokens,
   findCycle,
+  mapRecipe,
+  parseRecipe,
+  type Recipe,
+  RECIPE_FILE,
+  recipePlannerNotes,
+  recipeRequest,
+  recipeScope,
+  recipeText,
   type ModelRef,
   parsePlan,
   recordHttp,
@@ -34,6 +43,8 @@ export interface PlanOptions {
   yes?: boolean;
   maxStories?: number;
   dryRun?: boolean;
+  /** Path to a recipe file; defaults to RECIPE.md at the repo root when no request is given. */
+  recipe?: string;
   cwd?: string;
   fetchImpl?: typeof fetch;
   now?: number;
@@ -74,14 +85,41 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
   const now = opts.now ?? Date.now();
   const root = repoRoot(opts.cwd);
   loadDotEnv(root);
-  const s = classifyRequest(request);
+  let recipe: Recipe | null = null;
+  if (!request.trim() || opts.recipe) {
+    const file = resolve(root, opts.recipe ?? RECIPE_FILE);
+    if (!existsSync(file)) {
+      throw new CliError(
+        `nothing to plan: give a request, or write ${RECIPE_FILE}.`,
+        1,
+        `${BRAND.bin} recipe     # writes a ${RECIPE_FILE} template to fill in`,
+      );
+    }
+    const parsed = parseRecipe(readFileSync(file, 'utf8'));
+    if (!parsed.recipe) {
+      throw new CliError(
+        `${relative(root, file)} cannot be used yet:\n  - ${parsed.problems.join('\n  - ')}`,
+        1,
+        `${BRAND.bin} recipe --check`,
+      );
+    }
+    recipe = parsed.recipe;
+    heading(`${BRAND.name} plan from ${relative(root, file)}`);
+    for (const w of parsed.warnings) warn(w);
+    if (parsed.unknown.length) info(c.dim(`ignored sections: ${parsed.unknown.join(', ')}`));
+  } else heading(`${BRAND.name} plan`);
+  const s = classifyRequest(recipe ? recipeText(recipe) : request);
   if (s.refused) throw new CliError(s.refused);
-  heading(`${BRAND.name} plan`);
-  if (s.rewritten !== request) {
+  if (recipe && s.brands.length) {
+    recipe = mapRecipe(recipe, (t) => classifyRequest(t).rewritten);
+    warn('brand names in the recipe were rewritten to generic ones');
+  } else if (s.rewritten !== request) {
     warn(`rewritten to avoid brand names: "${s.rewritten}"`);
   }
   for (const n of s.notes) info(c.dim(n));
-  const scope = scopeTable(s.category);
+  if (recipe) request = recipeRequest(recipe);
+  else request = s.rewritten;
+  const scope = recipe ? recipeScope(recipe, scopeTable(s.category)) : scopeTable(s.category);
   printScope(scope);
   const answers = await askQuestions(
     scope.questions,
@@ -97,10 +135,12 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
     );
   }
   const messages = buildPlannerPrompt({
-    request: s.rewritten,
+    request,
     scope,
     answers,
     maxStories: opts.maxStories,
+    ...(recipe?.stack ? { stack: recipe.stack } : {}),
+    ...(recipe ? { recipeNotes: recipePlannerNotes(recipe) } : {}),
   });
   const promptTokens = estimateTokens(messages.map((m) => m.content).join('\n'));
   const keys = keysPresent(ws.registry, process.env);
@@ -227,7 +267,11 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
     state,
     progress: ws.progress || `# Progress\n\nLessons carried between iterations.\n`,
   });
-  commit(p.state, `plan: ${plan.stories.length} stories for "${s.rewritten.slice(0, 60)}"`);
+  if (recipe?.notes) writeText(join(p.state, 'guide.md'), `${recipe.notes.trim()}\n`);
+  commit(
+    p.state,
+    `plan: ${plan.stories.length} stories for "${(recipe?.title ?? request).slice(0, 60)}"`,
+  );
   for (const [path, content] of plan.tests) writeText(join(p.work, path), content);
   commit(p.work, `acceptance tests (frozen) for ${plan.stories.length} stories`);
   ok(
