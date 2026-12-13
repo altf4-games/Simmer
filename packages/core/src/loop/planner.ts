@@ -195,6 +195,10 @@ export function problemFiles(problems: string[]): string[] | null {
 /** Replace one NEW FILE block's content in a plan answer. */
 export function replaceTestFile(text: string, path: string, content: string): string {
   const esc = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp(`(NEW FILE:\\s*${esc}\\s*\\n<<<<<<< CONTENT\\n)[\\s\\S]*?(\\n>>>>>>> (?:END|REPLACE))`);
-  return re.test(text) ? text.replace(re, (_m, a: string, b: string) => `${a}${content.replace(/\n$/, '')}${b}`) : text;
+  const re = new RegExp(
+    `(NEW FILE:\\s*${esc}\\s*\\n<<<<<<< CONTENT\\n)[\\s\\S]*?(\\n>>>>>>> (?:END|REPLACE))`,
+  );
+  return re.test(text)
+    ? text.replace(re, (_m, a: string, b: string) => `${a}${content.replace(/\n$/, '')}${b}`)
+    : text;
 }

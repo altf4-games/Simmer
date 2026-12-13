@@ -178,9 +178,12 @@ describe('targeted plan repair', () => {
   });
 
   it('swaps one test file in the answer and leaves the rest alone', () => {
-    const text = 'json\nNEW FILE: tests/acceptance/a.test.ts\n<<<<<<< CONTENT\nold a\n>>>>>>> END\nNEW FILE: tests/acceptance/b.test.ts\n<<<<<<< CONTENT\nold b\n>>>>>>> END\n';
+    const text =
+      'json\nNEW FILE: tests/acceptance/a.test.ts\n<<<<<<< CONTENT\nold a\n>>>>>>> END\nNEW FILE: tests/acceptance/b.test.ts\n<<<<<<< CONTENT\nold b\n>>>>>>> END\n';
     const out = replaceTestFile(text, 'tests/acceptance/a.test.ts', 'new a\nline 2\n');
-    expect(out).toContain('<<<<<<< CONTENT\nnew a\nline 2\n>>>>>>> END\nNEW FILE: tests/acceptance/b.test.ts');
+    expect(out).toContain(
+      '<<<<<<< CONTENT\nnew a\nline 2\n>>>>>>> END\nNEW FILE: tests/acceptance/b.test.ts',
+    );
     expect(out).toContain('old b');
     expect(replaceTestFile(text, 'tests/acceptance/zz.test.ts', 'x')).toBe(text);
   });
