@@ -90,10 +90,10 @@ export function parseClaudeLimit(text: string, now: number, tz: string): LimitEv
   let resetAt: number;
   if (m[2] && m[3]) {
     const month = MONTHS.indexOf(m[2].toLowerCase()) + 1;
-    let year = p.year;
-    resetAt = zonedTimeToInstant(zone, year, month, Number(m[3]), hour, minute);
-    if (resetAt < now - DAY)
-      resetAt = zonedTimeToInstant(zone, ++year, month, Number(m[3]), hour, minute);
+    resetAt = zonedTimeToInstant(zone, p.year, month, Number(m[3]), hour, minute);
+    if (resetAt < now - DAY) {
+      resetAt = zonedTimeToInstant(zone, p.year + 1, month, Number(m[3]), hour, minute);
+    }
   } else if (m[1]) {
     const want = WEEKDAYS.indexOf(m[1].toLowerCase());
     let delta = (want - p.weekday + 7) % 7;
