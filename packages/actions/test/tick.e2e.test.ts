@@ -305,6 +305,25 @@ describe('one tick end to end', () => {
     expect(next).toMatchObject({ kind: 'attempt', feed_failure: true });
   }, 120_000);
 
+  it('a patch that special-cases the test input is rejected with feedback, not tested', async () => {
+    const cheat = GOOD.replace('a + b', 'a === 2 && b === 3 ? 5 : 0').replace('add(', 'add(');
+    const r = await tick(d, fakeProvider(cheat), T0, 'r1');
+    // The test's literals are 2, 3 and 5: too short to be distinctive, so this is not flagged.
+    expect(r.prep?.verdict).toBe('ok');
+    const runner = GOOD.replace(
+      'return a + b;',
+      'if (process.env.VITEST) return 5;\n  return a + b;',
+    );
+    const d2 = setup();
+    const r2 = await tick(d2, fakeProvider(runner), T0, 'r1');
+    expect(r2.prep).toMatchObject({ verdict: 'malformed' });
+    expect(r2.prep!.problems[0]).toMatch(/detects the test runner/);
+    expect(r2.test).toMatchObject({ ran: false });
+    expect(readState(d2).stories.stories[0]!.attempts[0]!.failure_excerpt).toMatch(
+      /general behaviour/,
+    );
+  }, 120_000);
+
   it('a 429 does not count as an attempt and the chain sleeps until the reset', async () => {
     const p = fakeProvider('{"error":{"message":"Rate limit reached"}}', 429, {
       'retry-after': '900',

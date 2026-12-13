@@ -242,6 +242,7 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
     );
   }
 
+  for (const w of plan.warnings.slice(0, 8)) warn(w);
   heading(`${plan.stories.length} stories`);
   for (const st of plan.stories) {
     info(

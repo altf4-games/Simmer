@@ -1,11 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   DEFAULT_GATE,
   gatePackage,
   type GatePolicy,
   parkRequest,
+  specialCaseHits,
   validatePatch,
 } from '@simmer/core';
 import { artifactPath, GenerateOut, type PrepareOut } from '../artifacts.ts';
@@ -53,8 +54,22 @@ export async function runPrepare(input: PrepareInput): Promise<PrepareOut> {
   const park = parkRequest(gen.text);
   if (park) return done({ verdict: 'park', problems: [park], ...empty });
 
-  const v = validatePatch(gen.text, readRepoFile(input.workDir));
+  const read = readRepoFile(input.workDir);
+  const v = validatePatch(gen.text, read);
   if (v.verdict !== 'ok') return done({ verdict: v.verdict, problems: v.problems, ...empty });
+
+  // Code that matches a test's exact inputs passes the gate without doing the work.
+  const hits = specialCaseHits(v.changes, read, acceptanceSources(input.workDir));
+  if (hits.length) {
+    return done({
+      verdict: 'malformed',
+      problems: [
+        ...hits.slice(0, 5).map((h) => `${h.path}: ${h.why}: ${h.line}`),
+        'Implement the general behaviour the story describes, or answer PARK: <why> if it cannot be done.',
+      ],
+      ...empty,
+    });
+  }
 
   const deps: PrepareOut['dependencies'] = [];
   for (const d of v.addedDependencies) {
@@ -119,4 +134,22 @@ export async function runPrepare(input: PrepareInput): Promise<PrepareOut> {
     }
   }
   return done({ verdict: 'ok', problems: [], changed, deleted, dependencies: deps, install });
+}
+
+/** Every frozen acceptance test in the checkout, for the special-casing check. */
+function acceptanceSources(workDir: string): string[] {
+  const dir = join(workDir, 'tests', 'acceptance');
+  if (!existsSync(dir)) return [];
+  const out: string[] = [];
+  const walk = (d: string, depth: number) => {
+    if (depth > 4) return;
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p, depth + 1);
+      else if (e.isFile() && /\.[cm]?[jt]sx?$/.test(e.name) && statSync(p).size < 200_000)
+        out.push(readFileSync(p, 'utf8'));
+    }
+  };
+  walk(dir, 0);
+  return out;
 }

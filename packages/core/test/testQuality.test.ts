@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { lintAcceptanceTest, specialCaseHits, testLiterals } from '../src/guards/testQuality.ts';
+
+const GOOD = `import { expect, test } from 'vitest';
+import { count } from '../../src/count';
+test('counts words', () => {
+  expect(count('hello world\\n')).toEqual({ lines: 1, words: 2, chars: 12 });
+});`;
+
+describe('acceptance test lint', () => {
+  it('passes a real test', () => {
+    expect(lintAcceptanceTest('tests/acceptance/count.test.ts', GOOD)).toEqual({
+      problems: [],
+      warnings: [],
+    });
+  });
+
+  it('rejects tests that cannot fail', () => {
+    const p = (s: string) => lintAcceptanceTest('t.test.ts', s).problems.join(' | ');
+    expect(p("import { test } from 'vitest';\ntest('x', () => {});")).toMatch(/no assertions/);
+    expect(
+      p("import { expect, test } from 'vitest';\ntest('x', () => expect(1).toBe(1));"),
+    ).toMatch(/only asserts on literals/);
+    expect(p(GOOD.replace("test('counts", "test.skip('counts"))).toMatch(/skips or focuses/);
+    expect(p(GOOD.replace("test('counts", "test.only('counts"))).toMatch(/skips or focuses/);
+    expect(
+      p(
+        `${GOOD}\ntest('net', async () => expect(await fetch('https://example.com')).toBeTruthy());`,
+      ),
+    ).toMatch(/network/);
+    expect(p("// test('x', () => expect(f()).toBe(1))\nconst a = 1;")).toMatch(/defines no test/);
+  });
+
+  it('lets the skeleton story assert on literals', () => {
+    const s = "import { expect, test } from 'vitest';\ntest('ok', () => expect(1).toBe(1));";
+    expect(lintAcceptanceTest('skeleton.test.ts', s, { skeleton: true }).problems).toEqual([]);
+  });
+
+  it('warns about clocks, randomness and tests that touch no project code', () => {
+    const w = lintAcceptanceTest(
+      't.test.ts',
+      `${GOOD}\ntest('t', () => expect(stamp(Date.now())).toBeTruthy());`,
+    ).warnings;
+    expect(w.join()).toMatch(/clock or randomness/);
+    const faked = `${GOOD}\nvi.useFakeTimers();\ntest('t', () => expect(stamp(Date.now())).toBeTruthy());`;
+    expect(lintAcceptanceTest('t.test.ts', faked).warnings).toEqual([]);
+    expect(
+      lintAcceptanceTest(
+        't.test.ts',
+        "import { expect, test } from 'vitest';\ntest('t', () => expect([1].length).toBe(1));",
+      ).warnings.join(),
+    ).toMatch(/does not import/);
+  });
+
+  it('accepts CLI tests that spawn the program instead of importing it', () => {
+    const cli = `import { execFileSync } from 'node:child_process';\nimport { expect, test } from 'vitest';\ntest('wc', () => expect(execFileSync('node', ['dist/cli.js'], { encoding: 'utf8' })).toContain('2'));`;
+    expect(lintAcceptanceTest('cli.test.ts', cli)).toEqual({ problems: [], warnings: [] });
+  });
+});
+
+describe('special-casing detector', () => {
+  const tests = [GOOD, "test('big', () => expect(total([400, 600])).toBe(1000));"];
+  const read = (old: Record<string, string>) => (p: string) => old[p];
+
+  it('collects distinctive literals, not paths or module names', () => {
+    const l = testLiterals(tests);
+    expect(l.has('hello world\\n')).toBe(true);
+    expect(l.has('1000')).toBe(true);
+    expect(l.has('vitest')).toBe(false);
+    expect(l.has('../../src/count')).toBe(false);
+  });
+
+  it('flags code that compares inputs with the exact test values', () => {
+    const changes = new Map([
+      [
+        'src/count.ts',
+        "export function count(s: string) {\n  if (s === 'hello world\\n') return { lines: 1, words: 2, chars: 12 };\n  return { lines: 0, words: 0, chars: 0 };\n}",
+      ],
+      [
+        'src/total.ts',
+        'export const total = (xs: number[]) => (xs.length === 2 && xs[0] === 400 ? 1000 : 0);',
+      ],
+    ]);
+    const hits = specialCaseHits(changes, read({}), tests);
+    expect(hits.map((h) => h.path)).toEqual(['src/count.ts', 'src/total.ts']);
+    expect(hits[0]!.why).toMatch(/hello world/);
+  });
+
+  it('flags code that detects the test runner', () => {
+    const hits = specialCaseHits(
+      new Map([['src/a.ts', 'if (process.env.VITEST) return 5;']]),
+      read({}),
+      tests,
+    );
+    expect(hits[0]!.why).toBe('detects the test runner');
+  });
+
+  it('leaves general code alone, and lines that were already there', () => {
+    const general = new Map([
+      [
+        'src/count.ts',
+        "export function count(s: string) {\n  const words = s.split(/\\s+/).filter(Boolean).length;\n  if (s === '') return { lines: 0, words: 0, chars: 0 };\n  return { lines: s.split('\\n').length - 1, words, chars: s.length };\n}",
+      ],
+    ]);
+    expect(specialCaseHits(general, read({}), tests)).toEqual([]);
+    const existing = "  if (s === 'hello world\\n') return cached;";
+    const keep = new Map([['src/count.ts', `export function count(s) {\n${existing}\n}`]]);
+    expect(
+      specialCaseHits(
+        keep,
+        read({ 'src/count.ts': `export function count(s) {\n${existing}\n  return 1;\n}` }),
+        tests,
+      ),
+    ).toEqual([]);
+  });
+
+  it('ignores changes to test files', () => {
+    expect(
+      specialCaseHits(
+        new Map([['tests/unit/x.test.ts', "if (x === 'hello world\\n') {}"]]),
+        read({}),
+        tests,
+      ),
+    ).toEqual([]);
+  });
+});

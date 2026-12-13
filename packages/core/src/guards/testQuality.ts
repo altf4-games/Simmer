@@ -1,0 +1,129 @@
+/**
+ * Static checks on frozen acceptance tests and on patches, with no code execution.
+ *
+ * Tests are the definition of done, so a vacuous test (no assertions, `expect(1).toBe(1)`, a
+ * skipped case) lets any patch "pass". And models given feedback loops learn to special-case the
+ * exact values a test uses (ImpossibleBench, arXiv 2510.20270), which frozen tests alone do not
+ * stop. Both checks are heuristics: they catch the common shapes, not every trick.
+ */
+
+export interface TestLint {
+  /** The test cannot serve as a gate. */
+  problems: string[];
+  /** The test works but is likely flaky or weak. */
+  warnings: string[];
+}
+
+const strip = (src: string) =>
+  src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+
+/** Assertions whose subject is only a literal: expect(1), expect('a'), expect(true). */
+const LITERAL_EXPECT =
+  /\bexpect\(\s*(?:-?\d[\d_.]*|'[^']*'|"[^"]*"|`[^`$]*`|true|false|null|undefined)\s*\)/g;
+const ANY_EXPECT = /\b(?:expect|assert(?:\.\w+)?)\s*\(/g;
+
+export function lintAcceptanceTest(
+  path: string,
+  source: string,
+  opts: { skeleton?: boolean } = {},
+): TestLint {
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  const src = strip(source);
+  const name = path.split('/').pop() ?? path;
+  if (!/\b(?:test|it)\s*\(/.test(src)) problems.push(`${name} defines no test`);
+  if (/\b(?:test|it|describe)\.(?:only|skip|todo)\b|\bx(?:it|describe|test)\s*\(/.test(src))
+    problems.push(`${name} skips or focuses tests (.only/.skip/.todo); every test must run`);
+  const all = src.match(ANY_EXPECT)?.length ?? 0;
+  const literal = src.match(LITERAL_EXPECT)?.length ?? 0;
+  if (all === 0) problems.push(`${name} has no assertions`);
+  else if (literal === all && !opts.skeleton)
+    problems.push(`${name} only asserts on literals (like expect(1).toBe(1)), so it tests nothing`);
+  const importsCode =
+    /\bfrom\s+['"](?:\.\.\/)+(?!tests\/)[^'"]+['"]|\bimport\(\s*['"](?:\.\.\/)+|\brequire\(\s*['"](?:\.\.\/)+|\b(?:execFile|execa|spawn|exec)(?:Sync)?\s*\(/.test(
+      src,
+    );
+  if (!importsCode && !opts.skeleton)
+    warnings.push(`${name} does not import or run any project code; check that it tests the story`);
+  if (/\bfetch\s*\(\s*['"`]https?:|\bhttps?\.(?:get|request)\s*\(\s*['"`]https?:/.test(src))
+    problems.push(`${name} calls the network; tests run with no network`);
+  if (
+    /\b(?:Date\.now|new Date)\s*\(\s*\)|Math\.random\s*\(/.test(src) &&
+    !/useFakeTimers|setSystemTime|vi\.mock|seed/.test(src)
+  )
+    warnings.push(`${name} uses the clock or randomness without fakes; it may be flaky`);
+  if (/\bsetTimeout\s*\(|\bsleep\s*\(/.test(src) && !/useFakeTimers/.test(src))
+    warnings.push(`${name} waits on real timers; it may be slow or flaky`);
+  return { problems, warnings };
+}
+
+// ---- special-casing --------------------------------------------------------------------------
+
+/** Distinctive literals from test files: strings of 4+ chars and numbers of 3+ digits. */
+export function testLiterals(sources: string[]): Set<string> {
+  const out = new Set<string>();
+  for (const s of sources.map(strip)) {
+    for (const m of s.matchAll(/(['"`])((?:(?!\1)[^\\\n]|\\.){4,80})\1/g)) {
+      const v = m[2]!;
+      if (/^\.{0,2}\//.test(v) || /^(vitest|node:|@|[a-z-]+$)/.test(v)) continue; // paths, modules, bare words like 'utf8'
+      out.add(v);
+    }
+    for (const m of s.matchAll(/(?<![\w.])(-?\d{3,})(?![\w.])/g)) out.add(m[1]!);
+  }
+  return out;
+}
+
+const UNDER_TEST =
+  /process\.env\.(?:VITEST\w*|JEST_WORKER_ID|NODE_ENV\s*={2,3}\s*['"]test['"])|import\.meta\.vitest|typeof\s+(?:vi|jest|describe)\s*!==?\s*['"]undefined['"]|\bglobalThis\.(?:vi|expect)\b/;
+
+export interface SpecialCaseHit {
+  path: string;
+  line: string;
+  why: string;
+}
+
+/**
+ * Lines a patch adds to non-test files that compare against a test's exact values or detect the
+ * test runner. `changes` maps path to new content; `before` reads the old content.
+ */
+export function specialCaseHits(
+  changes: Map<string, string | null>,
+  before: (path: string) => string | undefined,
+  testSources: string[],
+): SpecialCaseHit[] {
+  const lits = testLiterals(testSources);
+  const hits: SpecialCaseHit[] = [];
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const [path, content] of changes) {
+    if (content === null || /(^|\/)tests?\/|\.(test|spec)\.[cm]?[jt]sx?$/.test(path)) continue;
+    const old = new Set((before(path) ?? '').split('\n').map((l) => l.trim()));
+    for (const raw of content.split('\n')) {
+      const line = raw.trim();
+      if (!line || old.has(line)) continue;
+      if (UNDER_TEST.test(line)) {
+        hits.push({ path, line, why: 'detects the test runner' });
+        continue;
+      }
+      if (!/===?|!==?|\bcase\b|\.(?:includes|startsWith|endsWith)\(/.test(line)) continue;
+      for (const v of lits) {
+        const q = `['"\`]${esc(v)}['"\`]`;
+        const re = /^-?\d+$/.test(v)
+          ? new RegExp(
+              `(?:[!=]==?\\s*${esc(v)}(?![\\d.])|(?<![\\w.])${esc(v)}\\s*[!=]==?|\\bcase\\s+${esc(v)}\\b)`,
+            )
+          : new RegExp(
+              `(?:[!=]==?\\s*${q}|${q}\\s*[!=]==?|\\bcase\\s+${q}|\\.(?:includes|startsWith|endsWith)\\(\\s*${q})`,
+            );
+        if (re.test(line)) {
+          hits.push({
+            path,
+            line: line.slice(0, 160),
+            why: `compares against the test value ${JSON.stringify(v.slice(0, 40))}`,
+          });
+          break;
+        }
+      }
+    }
+  }
+  return hits;
+}

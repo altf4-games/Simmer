@@ -2,6 +2,7 @@ import { parseEdits } from '../edits/format.ts';
 import { checkPath } from '../edits/paths.ts';
 import type { ScopeTable } from '../guards/scoping.ts';
 import { scanContent } from '../guards/patchContent.ts';
+import { lintAcceptanceTest } from '../guards/testQuality.ts';
 import type { ChatMessage } from '../providers/types.ts';
 import { Story, findCycle } from '../stories.ts';
 import { z } from 'zod';
@@ -95,6 +96,8 @@ export interface ParsedPlan {
   stories: Story[];
   tests: Map<string, string>;
   problems: string[];
+  /** Weak but usable tests (clock without fakes, no project import). Shown, not fatal. */
+  warnings: string[];
 }
 
 export function parsePlan(text: string, maxStories = 25): ParsedPlan {
@@ -132,7 +135,7 @@ export function parsePlan(text: string, maxStories = 25): ParsedPlan {
       problems.push(`blocked content in ${f.path}:${f.line}: ${f.rule}`);
     tests.set(e.path, e.content);
   }
-  if (!plan) return { spec: '', stories: [], tests, problems };
+  if (!plan) return { spec: '', stories: [], tests, problems, warnings: [] };
   if (plan.stories.length > maxStories)
     problems.push(`plan has ${plan.stories.length} stories; the limit is ${maxStories}`);
   const stories: Story[] = plan.stories.map((s) => ({
@@ -151,7 +154,20 @@ export function parsePlan(text: string, maxStories = 25): ParsedPlan {
   }
   const cycle = findCycle(stories);
   if (cycle) problems.push(`dependency cycle ${cycle.join(' -> ')}`);
-  return { spec: plan.spec, stories, tests, problems };
+  // Tests are the gate, so a test that cannot fail makes its story meaningless. The skeleton
+  // story (no dependencies, XS) may check only that the harness runs.
+  const warnings: string[] = [];
+  for (const s of stories) {
+    const skeleton = s.depends_on.length === 0 && s.size_class === 'XS';
+    for (const a of s.acceptance) {
+      const src = tests.get(a);
+      if (src === undefined) continue;
+      const l = lintAcceptanceTest(a, src, { skeleton });
+      problems.push(...l.problems.map((x) => `${s.id}: ${x}`));
+      warnings.push(...l.warnings.map((x) => `${s.id}: ${x}`));
+    }
+  }
+  return { spec: plan.spec, stories, tests, problems, warnings };
 }
 
 /** sha256 of the frozen spec, as stored in stories.json. Web Crypto, no I/O. */
