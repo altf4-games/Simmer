@@ -46,7 +46,14 @@ DELETE FILE: src/old.ts
 Rules: paths are relative to the repository root and use forward slashes. You cannot change
 anything under tests/acceptance/, .github/, simmer/, or any file or folder starting with a dot.
 Do not edit lockfiles. If you need a new npm package, add it to package.json only; it will be
-checked before install. Keep changes minimal and focused on the story.`;
+checked before install. Keep changes minimal and focused on the story.
+
+Never special-case the tests: do not compare inputs against the exact values a test uses, do not
+detect that code runs under test, and do not change behaviour only for test data. If the story
+cannot be done as the tests describe (for example two tests contradict each other, or passing
+would need the network or a forbidden path), answer with one line and nothing else:
+
+PARK: <one sentence on why>`;
 
 export type Edit =
   | { kind: 'replace'; path: string; search: string; replace: string }

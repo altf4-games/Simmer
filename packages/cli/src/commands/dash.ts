@@ -158,6 +158,16 @@ export async function runWatch(opts: { cwd?: string; refreshSeconds?: number }):
   });
 }
 
+const ATTEMPT_STATUS: Record<Story['attempts'][number]['result'], Status> = {
+  pass: 'pass',
+  fail: 'fail',
+  malformed: 'fail',
+  blocked: 'block',
+  parked: 'park',
+  error: 'info',
+};
+export const attemptStatus = (r: Story['attempts'][number]['result']): Status => ATTEMPT_STATUS[r];
+
 // ---- timeline ---------------------------------------------------------------------------------
 
 interface Event {
@@ -172,14 +182,7 @@ export function events(ws: Workspace): Event[] {
   for (const s of ws.stories?.stories ?? []) {
     for (const a of s.attempts) {
       if (!a.at) continue;
-      const status: Status =
-        a.result === 'pass'
-          ? 'pass'
-          : a.result === 'blocked'
-            ? 'block'
-            : a.result === 'error'
-              ? 'info'
-              : 'fail';
+      const status: Status = attemptStatus(a.result);
       const what =
         a.result === 'pass'
           ? `passed${a.commit ? ` · ${a.commit.slice(0, 7)}` : ''}`
@@ -192,7 +195,9 @@ export function events(ws: Workspace): Event[] {
               ? 'answer was not a valid patch'
               : a.result === 'blocked'
                 ? 'patch blocked by a safety check'
-                : 'call did not complete';
+                : a.result === 'parked'
+                  ? `asked to park: ${(a.failure_excerpt ?? '').replace(/^PARK:\s*/, '')}`
+                  : 'call did not complete';
       const tok = a.tokens_in + a.tokens_out;
       ev.push({
         at: Date.parse(a.at),
@@ -301,14 +306,7 @@ export function runStory(opts: { cwd?: string; id: string; now?: number }): void
   console.log(rule(th, `Attempts ${s.attempts.length}`, w));
   if (!s.attempts.length) console.log(th.muted('  none yet'));
   for (const [i, a] of s.attempts.entries()) {
-    const st2: Status =
-      a.result === 'pass'
-        ? 'pass'
-        : a.result === 'blocked'
-          ? 'block'
-          : a.result === 'error'
-            ? 'info'
-            : 'fail';
+    const st2: Status = attemptStatus(a.result);
     const when = a.at ? `${clock(Date.parse(a.at), tz)} ` : '';
     console.log(
       `  ${glyph(th, st2)} ${padEnd(th.bold(`#${i + 1}`), 4)} ${th.muted(when)}${a.result.padEnd(9)} ${th.muted(`${a.model} · ${a.rung} · ${a.tokens_in}+${a.tokens_out} tokens${a.usd ? ` · $${a.usd.toFixed(4)}` : ''}`)}`,

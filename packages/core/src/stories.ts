@@ -23,7 +23,8 @@ export const Attempt = z.object({
   tokens_in: z.number().int().nonnegative(),
   tokens_out: z.number().int().nonnegative(),
   usd: z.number().nonnegative().default(0),
-  result: z.enum(['pass', 'fail', 'malformed', 'blocked', 'error']),
+  /** `parked`: the model answered PARK: <reason> (kept in failure_excerpt). */
+  result: z.enum(['pass', 'fail', 'malformed', 'blocked', 'parked', 'error']),
   tests_failed: z.array(z.string()).default([]),
   /** Short failure excerpt fed to the next attempt (never secrets; scanned). */
   failure_excerpt: z.string().nullable().default(null),

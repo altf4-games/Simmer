@@ -76,6 +76,12 @@ export function nextStep(
       ? { action: 'split' }
       : { action: 'park', reason: capReason(story, config, tokens) };
   }
+  // A PARK from one model is a reason for the next rung to look; two models agreeing parks it.
+  const parks = round.filter((a) => a.result === 'parked');
+  if (new Set(parks.map((a) => a.model)).size >= 2) {
+    const why = parks.at(-1)!.failure_excerpt?.replace(/^PARK:\s*/, '') ?? 'no reason given';
+    return { action: 'park', reason: `two models said it cannot be done: ${why}` };
+  }
   const blocked = round.filter((a) => a.result === 'blocked').length;
   if (blocked >= 2) {
     return {

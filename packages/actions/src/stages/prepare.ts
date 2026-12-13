@@ -1,7 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_GATE, gatePackage, type GatePolicy, validatePatch } from '@simmer/core';
+import {
+  DEFAULT_GATE,
+  gatePackage,
+  type GatePolicy,
+  parkRequest,
+  validatePatch,
+} from '@simmer/core';
 import { artifactPath, GenerateOut, type PrepareOut } from '../artifacts.ts';
 import { readJson, writeJson, writeText } from '../files.ts';
 import { fetchPackageMeta } from '../npm.ts';
@@ -43,6 +49,9 @@ export async function runPrepare(input: PrepareInput): Promise<PrepareOut> {
       ...empty,
     });
   }
+
+  const park = parkRequest(gen.text);
+  if (park) return done({ verdict: 'park', problems: [park], ...empty });
 
   const v = validatePatch(gen.text, readRepoFile(input.workDir));
   if (v.verdict !== 'ok') return done({ verdict: v.verdict, problems: v.problems, ...empty });

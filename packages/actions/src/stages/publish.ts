@@ -431,6 +431,22 @@ async function applyAttempt(
   }
   state.counters.retries_total += 1;
 
+  if (prep?.verdict === 'park') {
+    const why = prep.problems[0] ?? 'no reason given';
+    story.attempts.push({
+      ...base,
+      result: 'parked',
+      failure_excerpt: `PARK: ${why}`.slice(0, 500),
+    });
+    note(state, 'info', `${story.id}: ${gen.model} says it cannot be done: ${why}`, input.now);
+    return {
+      summary: `${story.id}: the model asked to park it (${why})`,
+      commit: null,
+      lesson: `${story.id}: ${gen.model} answered PARK: ${why}`,
+      continue: true,
+    };
+  }
+
   if (
     !prep ||
     prep.verdict === 'malformed' ||

@@ -281,6 +281,30 @@ describe('one tick end to end', () => {
     });
   }, 120_000);
 
+  it('a PARK answer is recorded, runs no tests, and the next rung sees the reason', async () => {
+    const r = await tick(
+      d,
+      fakeProvider('PARK: the test imports ../../src/add but adding is forbidden here'),
+      T0,
+      'r1',
+    );
+    expect(r.prep).toMatchObject({ verdict: 'park' });
+    expect(r.test).toMatchObject({ ran: false });
+    const s = readState(d);
+    expect(s.stories.stories[0]!.attempts[0]).toMatchObject({ result: 'parked' });
+    expect(s.stories.stories[0]!.status).not.toBe('parked'); // one model is not enough
+    expect(s.state.notes.at(-1)!.text).toMatch(/says it cannot be done/);
+    const next = runPlan({
+      configDir: d.config,
+      stateDir: d.state,
+      outDir: d.out,
+      env: { GROQ_API_KEY: 'x' },
+      now: T0 + 120_000,
+      runId: 'r2',
+    });
+    expect(next).toMatchObject({ kind: 'attempt', feed_failure: true });
+  }, 120_000);
+
   it('a 429 does not count as an attempt and the chain sleeps until the reset', async () => {
     const p = fakeProvider('{"error":{"message":"Rate limit reached"}}', 429, {
       'retry-after': '900',

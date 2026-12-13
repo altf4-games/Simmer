@@ -62,7 +62,11 @@ export async function runGenerate(input: GenerateInput): Promise<GenerateOut> {
     files,
     lessons: ws.progress,
     guide: ws.guide ?? null,
-    failure: decision.feed_failure ? (last?.failure_excerpt ?? null) : null,
+    failure: decision.feed_failure
+      ? last?.result === 'parked'
+        ? `Another model looked at this story and answered ${last.failure_excerpt ?? 'PARK'}. Check that yourself. If you agree, answer PARK: <why> too. If it can be done without special-casing the tests, implement it.`
+        : (last?.failure_excerpt ?? null)
+      : null,
     maxPromptTokens: decision.max_prompt ?? 4000,
     secrets: [input.key],
   });

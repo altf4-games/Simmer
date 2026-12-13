@@ -58,7 +58,7 @@ export const GenerateOut = z.object({
 export type GenerateOut = z.infer<typeof GenerateOut>;
 
 export const PrepareOut = z.object({
-  verdict: z.enum(['ok', 'malformed', 'blocked', 'skipped']),
+  verdict: z.enum(['ok', 'malformed', 'blocked', 'skipped', 'park']),
   problems: z.array(z.string()),
   changed: z.array(z.string()),
   deleted: z.array(z.string()),
