@@ -75,3 +75,26 @@ export function githubRepo(root: string): string | null {
   const m = /github\.com[:/]([^/]+\/[^/.]+?)(?:\.git)?$/.exec(url);
   return m?.[1] ?? null;
 }
+
+/**
+ * Names of the repository's Actions secrets via `gh` (names only; values are never readable).
+ * Null when gh is missing, not logged in, or the remote is not on GitHub.
+ */
+export function repoSecretNames(root: string): string[] | null {
+  const repo = githubRepo(root);
+  if (!repo) return null;
+  try {
+    const out = execFileSync(
+      'gh',
+      ['secret', 'list', '--repo', repo, '--json', 'name', '-q', '.[].name'],
+      {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: 20_000,
+      },
+    );
+    return out.split('\n').filter(Boolean);
+  } catch {
+    return null;
+  }
+}

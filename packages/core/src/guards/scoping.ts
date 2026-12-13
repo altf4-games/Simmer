@@ -242,13 +242,13 @@ const TEMPLATES: Partial<Record<Category, Omit<ScopeTable, 'questions'>>> = {
 
 export function scopeTable(category: Category): ScopeTable {
   const t = TEMPLATES[category] ?? {
-    inScope: [
-      'Accounts',
-      'The core feature set described in the request',
-      'Admin basics',
-      'Responsive UI',
+    // Unknown kinds of project get exactly what was asked for. A live plan of "a tiny todo
+    // library" grew accounts, an HTTP API and a React UI when this template listed them.
+    inScope: ['Exactly what the request describes'],
+    deferred: [
+      'Accounts, admin pages, an HTTP API or a UI, unless the request asks for them',
+      'Integrations with third-party services',
     ],
-    deferred: ['Integrations with third-party services'],
     neverBuilt: COMMON_NEVER,
   };
   return {

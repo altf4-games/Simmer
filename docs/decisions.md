@@ -52,3 +52,34 @@ daily capacity and story count all drawn at random), the P80 finish contained th
 83% to 93% of 60 replays for each of five seeds, after 10 observed attempts. This meets the CLAUDE.md
 §8 bar on synthetic data only. Real overnight runs must be replayed the same way once they exist;
 every large miss becomes a fixture.
+
+## 2026-12-13: Lessons from two live planner calls
+
+Two `simmer plan` calls against groq/openai/gpt-oss-120b (free tier, about 6K output tokens each)
+for "a tiny todo list library with add, complete and filter":
+
+- The first plan grew an HTTP API and a React UI, because the generic scope template listed
+  accounts, admin and a UI, and the prompt named a full-stack default. The generic template now
+  contains only "exactly what the request describes", and the planner is told to use only the parts
+  of the stack the request needs. The second plan was four library-only stories.
+- The pre-flight estimate gave a four-minute P50-P80 band under a "low confidence" label. Minutes
+  per attempt and pass rates are now varied per Monte Carlo sample while unmeasured, so the band is
+  as wide as the uncertainty. Synthetic calibration still covers 82-93% of replays across five seeds.
+- `eta` counted the keys in the developer's shell instead of the repository's secrets. It now asks
+  `gh secret list` first (names only) and says which source it used.
+
+## 2026-12-13: Mode C (Claude subscription inside Actions) not built
+
+CLAUDE.md puts it first on the cut list and rates it weakest on safety and highest on policy risk.
+Mode A (API key) and mode B (`simmer run --local`) are built. Inside Actions the planner never
+routes to a subscription, whatever `claude.mode` says.
+
+## 2026-12-13: Landing site and relay runtime dependencies
+
+- Site: react 19, react-dom 19 (MIT), vite 8 and @vitejs/plugin-react 6 (MIT, dev only),
+  @fontsource-variable/archivo and @fontsource/ibm-plex-mono (OFL-1.1, self-hosted fonts, no
+  third-party requests). The registry YAML is parsed at build time, so no YAML parser ships.
+- Relay: no runtime dependencies beyond @simmer/core; it implements RFC 8291 and VAPID with Web
+  Crypto. D1, not KV, for the reasons in CLAUDE.md section 9.
+- Screenshots of the site were taken with Playwright in a scratch folder; it is not a project
+  dependency.

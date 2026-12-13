@@ -25,7 +25,7 @@ import {
   type Workspace,
 } from '@simmer/actions';
 import { loadDotEnv } from '../env.ts';
-import { ensureWorktrees, repoRoot } from '../repo.ts';
+import { ensureWorktrees, repoRoot, repoSecretNames } from '../repo.ts';
 import { c, CliError, heading, info, ok, warn } from '../ui.ts';
 
 function open(cwd?: string): { root: string; ws: Workspace; statePath: string } {
@@ -35,18 +35,34 @@ function open(cwd?: string): { root: string; ws: Workspace; statePath: string } 
   return { root, ws: loadWorkspace(root, p.state, SHIPPED_REGISTRY), statePath: p.state };
 }
 
-export function currentEstimate(
-  ws: Workspace,
-  now: number,
-): { e: Estimate; keys: string[]; assumed: boolean } {
+export interface KeySource {
+  keys: string[];
+  /** Where the provider list came from, for the user. */
+  source: 'repo secrets' | 'this shell' | 'assumed';
+}
+
+/** Providers with a key: the repo's secrets when gh can list them, else this shell, else all free ones. */
+export function providerKeys(root: string, ws: Workspace): KeySource {
+  const names = repoSecretNames(root);
+  if (names) {
+    const keys = ws.registry
+      .filter((p) => p.key_env !== null && names.includes(p.key_env))
+      .map((p) => p.id);
+    if (keys.length) return { keys, source: 'repo secrets' };
+  }
+  const env = keysPresent(ws.registry, process.env);
+  if (env.length) return { keys: env, source: 'this shell' };
+  return {
+    keys: ws.registry
+      .filter((p) => p.kind === 'free_api' && p.routable && p.key_env !== null)
+      .map((p) => p.id),
+    source: 'assumed',
+  };
+}
+
+export function currentEstimate(ws: Workspace, now: number, keys: string[]): Estimate {
   if (!ws.stories)
     throw new CliError(`no plan yet. Run \`${BRAND.bin} plan "<what to build>"\` first.`);
-  let keys = keysPresent(ws.registry, process.env);
-  const assumed = keys.length === 0;
-  if (assumed)
-    keys = ws.registry
-      .filter((p) => p.kind === 'free_api' && p.routable && p.key_env !== null)
-      .map((p) => p.id);
   const v = velocity(observations(ws.stories.stories));
   const cap = dailyCapacity(
     ws.registry,
@@ -56,29 +72,25 @@ export function currentEstimate(
     Math.max(2000, v.tokens.S.median / 2),
     8 * 60,
   );
-  return {
-    e: estimate({
-      stories: ws.stories.stories,
-      velocity: v,
-      capacity: cap,
-      config: ws.config,
-      now,
-    }),
-    keys,
-    assumed,
-  };
+  return estimate({
+    stories: ws.stories.stories,
+    velocity: v,
+    capacity: cap,
+    config: ws.config,
+    now,
+  });
 }
 
 export function runEta(opts: { cwd?: string; now?: number }): void {
-  const { ws } = open(opts.cwd);
-  const { e, keys, assumed } = currentEstimate(ws, opts.now ?? Date.now());
+  const { root, ws } = open(opts.cwd);
+  const k = providerKeys(root, ws);
+  const e = currentEstimate(ws, opts.now ?? Date.now(), k.keys);
   heading('Estimate');
   console.log(formatEstimate(e, ws.config.schedule.timezone));
-  info(
-    c.dim(
-      `providers counted: ${keys.join(', ')}${assumed ? ' (no keys in this shell, so every free provider is assumed to be set up as a repo secret)' : ''}`,
-    ),
-  );
+  info(c.dim(`providers counted (${k.source}): ${k.keys.join(', ')}`));
+  if (ws.config.privacy.private_code) {
+    info(c.dim('privacy.private_code is on: providers that may train on inputs are left out.'));
+  }
   if (e.firstNight.length) info(`A sensible first night: ${e.firstNight.join(', ')}.`);
 }
 
@@ -135,7 +147,7 @@ export function runStatus(opts: { cwd?: string; now?: number }): void {
 }
 
 export function runReport(opts: { cwd?: string; now?: number }): void {
-  const { ws, statePath } = open(opts.cwd);
+  const { root, ws, statePath } = open(opts.cwd);
   const existing = readText(join(statePath, STATE_FILES.report));
   if (existing) {
     console.log(existing);
@@ -143,7 +155,7 @@ export function runReport(opts: { cwd?: string; now?: number }): void {
   }
   if (!ws.stories) throw new CliError('no plan and no report yet.');
   const now = opts.now ?? Date.now();
-  const { e } = currentEstimate(ws, now);
+  const e = currentEstimate(ws, now, providerKeys(root, ws).keys);
   console.log(
     renderReport({
       stories: ws.stories.stories,
@@ -210,7 +222,7 @@ export function runStart(opts: { cwd?: string; now?: number; noDispatch?: boolea
   const { root, ws, statePath } = open(opts.cwd);
   if (!ws.stories)
     throw new CliError(`no plan yet. Run \`${BRAND.bin} plan "<what to build>"\` first.`);
-  const { e } = currentEstimate(ws, now);
+  const e = currentEstimate(ws, now, providerKeys(root, ws).keys);
   heading('Before you start');
   console.log(formatEstimate(e, ws.config.schedule.timezone));
   if (ws.config.policy === 'free_only')

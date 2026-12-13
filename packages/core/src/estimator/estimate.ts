@@ -91,6 +91,7 @@ export function estimate(input: EstimateInput): Estimate {
   const rungs = ladderRungs(input.config);
   const minutes = input.minutesPerAttempt ?? 4;
   const perDayTicks = input.config.caps.max_ticks_per_night;
+  const minuteSigma = input.velocity.n === 0 ? 0.6 : input.velocity.n < 10 ? 0.4 : 0.25;
   const capacity = Math.max(0, input.capacity.tokensPerDay);
   const preflight = input.velocity.n === 0;
   const conf = confidenceOf(input.velocity.n, input.capacity.usesGuesses, preflight);
@@ -146,6 +147,10 @@ export function estimate(input: EstimateInput): Estimate {
   for (let s = 0; s < samples; s++) {
     // Perturb capacity +/-20% per sample (limits move without notice).
     const capMul = 0.8 + rng() * 0.4;
+    // Until measured, minutes per attempt and pass rates are guesses: vary them per sample, more
+    // widely the less is known, so a low-confidence range is visibly wide rather than precise.
+    const minsThis = logNormal(rng, minutes, minuteSigma);
+    const passMul = input.velocity.n >= 10 ? 1 : 0.65 + rng() * 0.55;
     const dayCap = capacity * capMul;
     let t = input.now;
     let left = Math.min(dayCap, input.tokensLeftToday ?? dayCap);
@@ -171,14 +176,14 @@ export function estimate(input: EstimateInput): Estimate {
         left -= need;
         ticksLeft -= 1;
         tokens += need;
-        t += minutes * 60_000;
+        t += minsThis * 60_000;
         if ((rung === 'cheap_paid' || rung === 'strong_paid') && input.paidUsdPerToken) {
           usd +=
             need *
             (input.paidUsdPerToken.low +
               rng() * (input.paidUsdPerToken.high - input.paidUsdPerToken.low));
         }
-        const p = input.velocity.pass[rung]?.p ?? 0.4;
+        const p = Math.min(0.97, (input.velocity.pass[rung]?.p ?? 0.4) * passMul);
         passed = rng() < p;
       }
       if (!passed) parkedTotal++;
