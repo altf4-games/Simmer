@@ -42,6 +42,10 @@ export const State = z.object({
   last_tick_at: instant.nullable().default(null),
   started_at: instant.nullable().default(null),
   eta_history: z.array(EtaPoint).default([]),
+  /** Night id -> last notification kind sent, so each night notifies once per kind. */
+  notified: z.record(z.string(), z.string()).default({}),
+  /** URL of the open pull request from the work branch, once created. */
+  pr_url: z.string().nullable().default(null),
   notes: z
     .array(z.object({ at: instant, level: z.enum(['info', 'warn', 'action']), text: z.string() }))
     .default([]),

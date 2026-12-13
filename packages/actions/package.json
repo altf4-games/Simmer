@@ -1,0 +1,24 @@
+{
+  "name": "@simmer/actions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Entrypoints that run inside the tick workflows (plan, generate, prepare, test, publish). All I/O lives here.",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@simmer/core": "workspace:*",
+    "yaml": "^2",
+    "zod": "^4"
+  }
+}

@@ -128,3 +128,10 @@ describe('mergeRegistries', () => {
     expect(merged).toHaveLength(reg.length);
   });
 });
+
+describe('embedded registry', () => {
+  it('matches registry/providers.yml (run pnpm embed:registry after editing)', async () => {
+    const { SHIPPED_REGISTRY } = await import('../src/registry/shipped.ts');
+    expect(SHIPPED_REGISTRY).toBe(shipped);
+  });
+});

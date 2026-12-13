@@ -1,0 +1,113 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { DEFAULT_GATE, gatePackage, type GatePolicy, validatePatch } from '@simmer/core';
+import { artifactPath, GenerateOut, type PrepareOut } from '../artifacts.ts';
+import { readJson, writeJson, writeText } from '../files.ts';
+import { fetchPackageMeta } from '../npm.ts';
+import { readRepoFile } from '../repoView.ts';
+
+/**
+ * Prepare stage: no secrets, network allowed. Validates the model's edits (path allowlist,
+ * content guard), runs the dependency gate, applies the edits to this disposable checkout and
+ * installs dependencies with --ignore-scripts. Generated code is never executed here.
+ */
+export interface PrepareInput {
+  workDir: string;
+  outDir: string;
+  now: number;
+  fetchImpl?: typeof fetch;
+  gate?: GatePolicy;
+  /** Skip `npm install` (tests and dry runs). */
+  skipInstall?: boolean;
+}
+
+export async function runPrepare(input: PrepareInput): Promise<PrepareOut> {
+  const gen = readJson(artifactPath(input.outDir, 'generate'), GenerateOut, () => {
+    throw new Error('generate.json missing');
+  });
+  const done = (o: PrepareOut): PrepareOut => {
+    writeJson(artifactPath(input.outDir, 'prepare'), o);
+    return o;
+  };
+  const empty = {
+    changed: [],
+    deleted: [],
+    dependencies: [],
+    install: { ran: false, ok: false, log_excerpt: '' },
+  };
+  if (gen.refused || gen.status < 200 || gen.status >= 300 || !gen.text) {
+    return done({
+      verdict: 'skipped',
+      problems: [gen.refused ?? gen.error ?? `model call returned HTTP ${gen.status}`],
+      ...empty,
+    });
+  }
+
+  const v = validatePatch(gen.text, readRepoFile(input.workDir));
+  if (v.verdict !== 'ok') return done({ verdict: v.verdict, problems: v.problems, ...empty });
+
+  const deps: PrepareOut['dependencies'] = [];
+  for (const d of v.addedDependencies) {
+    const meta = await fetchPackageMeta(d.name, input.fetchImpl);
+    const g = gatePackage(d, meta, input.now, input.gate ?? DEFAULT_GATE);
+    deps.push({ name: d.name, range: d.range, ok: g.ok, reason: g.ok ? null : g.reason });
+  }
+  const badDeps = deps.filter((d) => !d.ok);
+  if (badDeps.length) {
+    return done({
+      verdict: 'blocked',
+      problems: badDeps.map((d) => `dependency ${d.name}@${d.range}: ${d.reason}`),
+      ...empty,
+      dependencies: deps,
+    });
+  }
+
+  const changed: string[] = [];
+  const deleted: string[] = [];
+  for (const [path, content] of v.changes) {
+    const abs = join(input.workDir, path);
+    if (content === null) {
+      if (existsSync(abs)) rmSync(abs);
+      deleted.push(path);
+    } else {
+      writeText(abs, content);
+      changed.push(path);
+    }
+  }
+
+  let install = { ran: false, ok: true, log_excerpt: '' };
+  if (!input.skipInstall && existsSync(join(input.workDir, 'package.json'))) {
+    const hasLock = existsSync(join(input.workDir, 'package-lock.json'));
+    const args =
+      hasLock && deps.length === 0
+        ? ['ci', '--ignore-scripts', '--no-audit', '--no-fund']
+        : ['install', '--ignore-scripts', '--no-audit', '--no-fund'];
+    const r = spawnSync('npm', args, {
+      cwd: input.workDir,
+      encoding: 'utf8',
+      timeout: 10 * 60_000,
+      env: {
+        PATH: process.env.PATH ?? '',
+        HOME: process.env.HOME ?? '/tmp',
+        npm_config_ignore_scripts: 'true',
+      },
+    });
+    install = {
+      ran: true,
+      ok: r.status === 0,
+      log_excerpt: `${r.stdout ?? ''}${r.stderr ?? ''}`.slice(-2000),
+    };
+    if (r.status !== 0) {
+      return done({
+        verdict: 'malformed',
+        problems: [`npm ${args[0]} failed (exit ${r.status})`],
+        changed,
+        deleted,
+        dependencies: deps,
+        install,
+      });
+    }
+  }
+  return done({ verdict: 'ok', problems: [], changed, deleted, dependencies: deps, install });
+}

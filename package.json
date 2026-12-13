@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "scan:keys": "node scripts/scan-keys.ts",
-    "check:pins": "node scripts/check-pins.ts"
+    "check:pins": "node scripts/check-pins.ts",
+    "embed:registry": "node scripts/embed-registry.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

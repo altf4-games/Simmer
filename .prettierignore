@@ -4,3 +4,4 @@ CLAUDE.md
 dist/
 coverage/
 site/dist/
+packages/core/src/registry/shipped.ts
