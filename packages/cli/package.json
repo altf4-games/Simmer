@@ -1,0 +1,39 @@
+{
+  "name": "simmer-cli",
+  "version": "0.1.0",
+  "description": "Waits out LLM rate limits and finishes the job anyway: overnight, test-gated builds in your own GitHub repo.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "simmer": "./dist/simmer.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/altf4-games/Simmer.git"
+  },
+  "keywords": [
+    "llm",
+    "rate-limit",
+    "free-tier",
+    "github-actions",
+    "agent",
+    "overnight"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@simmer/actions": "workspace:*",
+    "@simmer/core": "workspace:*",
+    "commander": "^14",
+    "yaml": "^2",
+    "zod": "^4"
+  }
+}

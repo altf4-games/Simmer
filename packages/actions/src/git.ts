@@ -35,7 +35,8 @@ export function assertWritable(branch: string): void {
 }
 
 export function currentBranch(cwd: string): string {
-  return git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  // symbolic-ref also works on an unborn branch (a fresh orphan state branch has no commits).
+  return git(cwd, ['symbolic-ref', '--short', 'HEAD']);
 }
 
 export function headSha(cwd: string): string {

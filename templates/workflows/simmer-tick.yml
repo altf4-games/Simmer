@@ -1,0 +1,226 @@
+# Written by `simmer init`. One tick = one story attempt: plan -> generate -> prepare -> test -> publish.
+#
+# Safety split (do not weaken; see CLAUDE.md section 6 in the Simmer repo):
+#   generate: ONE LLM key, read-only token, never executes generated code
+#   prepare:  no secrets, network for dependency install (--ignore-scripts), never runs tests
+#   test:     no secrets, read-only token, tests run in a network-less Docker sandbox
+#   publish:  write token, NO LLM keys, applies text edits only after re-validating every path
+#
+# Every third-party action is pinned to a full commit SHA. Do not replace them with tags.
+name: simmer-tick
+
+on:
+  workflow_dispatch:
+  # Best-effort wake-ups on off-peak minutes. A tick whose next_wake is in the future exits in
+  # seconds, so extra wake-ups cost almost nothing.
+  schedule:
+    - cron: '7,37 * * * *'
+    - cron: '19 */2 * * *'
+
+permissions: {}
+
+concurrency:
+  group: simmer-tick
+  cancel-in-progress: false
+
+env:
+  SIMMER_VERSION: '{{SIMMER_VERSION}}'
+  SIMMER_CLI: 'npx --yes simmer-cli@{{SIMMER_VERSION}}'
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      kind: ${{ steps.decision.outputs.kind }}
+      key_env: ${{ steps.decision.outputs.key_env }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: main
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: simmer/state
+          path: state
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Decide
+        env:
+          # Names of providers whose secret is set. The values never reach this job.
+          SIMMER_KEYS_PRESENT: '{{KEYS_PRESENT_EXPR}}'
+        run: $SIMMER_CLI action plan --config main --state state --out out --run "${{ github.run_id }}"
+      - id: decision
+        run: |
+          echo "kind=$(jq -r .kind out/decision.json)" >> "$GITHUB_OUTPUT"
+          echo "key_env=$(jq -r '.key_env // ""' out/decision.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tick-plan
+          path: out/
+          retention-days: 7
+
+  generate:
+    needs: plan
+    if: needs.plan.outputs.kind == 'attempt'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: main
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: simmer/state
+          path: state
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: simmer/work
+          path: work
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tick-plan
+          path: out
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Generate (one key, no tools, output is data)
+        env:
+          SIMMER_LLM_KEY: ${{ secrets[needs.plan.outputs.key_env] }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: $SIMMER_CLI action generate --config main --state state --work work --out out
+      - name: Scan the artifact for this job's key
+        env:
+          SIMMER_LLM_KEY: ${{ secrets[needs.plan.outputs.key_env] }}
+        run: $SIMMER_CLI action scan out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tick-generate
+          path: out/generate.json
+          retention-days: 7
+
+  prepare:
+    needs: [plan, generate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: simmer/work
+          path: work
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tick-*
+          merge-multiple: true
+          path: out
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Validate edits, gate dependencies, install with --ignore-scripts
+        run: $SIMMER_CLI action prepare --work work --out out
+      - name: Pack workspace
+        run: tar -czf workspace.tgz -C work .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tick-prepare
+          path: out/prepare.json
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: workspace
+          path: workspace.tgz
+          retention-days: 1
+
+  test:
+    needs: [plan, prepare]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: main
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: simmer/state
+          path: state
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tick-*
+          merge-multiple: true
+          path: out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: workspace
+      - run: mkdir work && tar -xzf workspace.tgz -C work
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Pull the test image before the network-less run
+        run: docker pull node:22-alpine
+      - name: Run acceptance tests in the sandbox (--network none, read-only, no secrets)
+        run: $SIMMER_CLI action test --config main --state state --work work --out out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tick-test
+          path: out/test.json
+          retention-days: 7
+
+  publish:
+    needs: [plan, generate, prepare, test]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: main
+          persist-credentials: false
+      # These two checkouts keep credentials so publish can push. This job never runs generated
+      # code and holds no LLM key; it refuses any branch except simmer/state and simmer/work.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: simmer/state
+          path: state
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: simmer/work
+          path: work
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tick-*
+          merge-multiple: true
+          path: out
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Publish (state, checkpoint commit, PR, notify, next tick)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SIMMER_KEYS_PRESENT: '{{KEYS_PRESENT_EXPR}}'
+          SIMMER_PUSH_TOPIC: ${{ secrets.SIMMER_PUSH_TOPIC }}
+          SIMMER_NTFY_TOPIC: ${{ secrets.SIMMER_NTFY_TOPIC }}
+          SIMMER_DISCORD_WEBHOOK: ${{ secrets.SIMMER_DISCORD_WEBHOOK }}
+          SIMMER_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: $SIMMER_CLI action publish --config main --state state --work work --out out --repo "${{ github.repository }}" --default-branch "${{ github.event.repository.default_branch }}"
