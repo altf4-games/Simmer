@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
-const external = Object.keys(pkg.dependencies).filter((d) => !d.startsWith('@simmer/'));
+const external = Object.keys(pkg.dependencies);
 
 await build({
   entryPoints: [new URL('./src/bin.ts', import.meta.url).pathname],
@@ -14,7 +14,7 @@ await build({
   target: 'node22',
   format: 'esm',
   conditions: ['source'],
-  external: [...external, 'zod'],
+  external,
   legalComments: 'linked',
   logLevel: 'warning',
 });

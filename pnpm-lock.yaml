@@ -62,12 +62,6 @@ importers:
 
   packages/cli:
     dependencies:
-      '@simmer/actions':
-        specifier: workspace:*
-        version: link:../actions
-      '@simmer/core':
-        specifier: workspace:*
-        version: link:../core
       commander:
         specifier: ^14
         version: 14.0.3
@@ -77,6 +71,13 @@ importers:
       zod:
         specifier: ^4
         version: 4.6.7
+    devDependencies:
+      '@simmer/actions':
+        specifier: workspace:*
+        version: link:../actions
+      '@simmer/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/core:
     dependencies:

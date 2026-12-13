@@ -142,6 +142,14 @@ describe('init', () => {
     expect(PINS_JSON).toBe(readFileSync(join(REPO_ROOT, 'templates/pins.json'), 'utf8'));
   });
 
+  it('the published package depends on nothing private (workspace code is bundled)', () => {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+      dependencies: Record<string, string>;
+    };
+    expect(Object.keys(pkg.dependencies).filter((d) => d.startsWith('@simmer/'))).toEqual([]);
+    expect(Object.values(pkg.dependencies).filter((v) => v.startsWith('workspace:'))).toEqual([]);
+  });
+
   it('the CLI version matches package.json', () => {
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
       version: string;
