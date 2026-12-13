@@ -195,8 +195,9 @@ npx simmer-cli start`}
             big for one edit and asked to park it. For the single-file story, the models printed the
             file path as it was given, the way <code>wc</code> does, and the frozen test expected
             only the file name. The test was wrong, and no model can change a frozen test, so that
-            one needs a person. The run also turned up seven bugs in Simmer itself, all fixed the
-            same night.
+            one needs a person. The run also showed where Simmer itself fell short, from a missing
+            cache folder to answers in a patch format it could not read yet. All of that was fixed
+            the same night.
           </p>
 
           <h2>What it will not do</h2>

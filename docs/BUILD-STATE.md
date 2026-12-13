@@ -30,7 +30,8 @@ What changed, in the order you will notice it:
 2. **RECIPE.md** is the project brief (what to build, done means, never build, stack, house rules).
    `simmer recipe --example wordcount-cli` writes one; `plan` reads it.
 3. **A real build ran** on this machine with only the free Groq key: 81 ticks, 51 model calls,
-   about 229K tokens, 3 of 7 stories passed. It found 9 bugs in Simmer, all fixed and tested. One
+   about 229K tokens, 3 of 7 stories passed. It found about ten bugs and gaps in Simmer (patch formats it could not read, a missing cache
+   folder, a rate limit misread as a size limit, and more), all fixed and tested. One
    frozen test was simply wrong (it expected `hello.txt` for a full path); Simmer now spots that
    pattern and parks the story with "the test may be wrong" instead of burning more calls.
 4. **Honesty checks**: models may answer `PARK: <why>`; tests that cannot fail are flagged at
