@@ -56,7 +56,12 @@ export function ladderRungs(config: Config): Rung[] {
   return rungs;
 }
 
-export function nextStep(story: Story, config: Config): LadderStep {
+/** `skip` lists rungs the caller found no eligible model for (no key, policy, quiet hours). */
+export function nextStep(
+  story: Story,
+  config: Config,
+  skip: ReadonlySet<Rung> = new Set(),
+): LadderStep {
   const attempts = story.attempts.filter((a) => a.result !== 'error');
   const tokens = story.attempts.reduce((s, a) => s + a.tokens_in + a.tokens_out, 0);
   const claudeOn = config.claude.mode !== 'off';
@@ -79,7 +84,7 @@ export function nextStep(story: Story, config: Config): LadderStep {
   const rungs = ladderRungs(config);
   const used = attempts.map((a) => a.rung);
   for (const rung of rungs) {
-    if (!used.includes(rung)) {
+    if (!used.includes(rung) && !skip.has(rung)) {
       return {
         action: 'attempt',
         rung,

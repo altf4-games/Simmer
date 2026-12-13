@@ -8,3 +8,4 @@ export * from './stories.ts';
 export * from './state.ts';
 export * from './loop/index.ts';
 export * from './edits/index.ts';
+export * from './providers/index.ts';
