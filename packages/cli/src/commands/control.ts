@@ -8,6 +8,7 @@ import {
   formatEstimate,
   observations,
   renderReport,
+  resetsTonight,
   SHIPPED_REGISTRY,
   velocity,
 } from '@simmer/core';
@@ -89,6 +90,15 @@ export function runEta(opts: { cwd?: string; now?: number }): void {
     info(c.dim('privacy.private_code is on: providers that may train on inputs are left out.'));
   }
   if (e.firstNight.length) info(`A sensible first night: ${e.firstNight.join(', ')}.`);
+  const tz = ws.config.schedule.timezone;
+  for (const r of resetsTonight(ws.registry, k.keys, ws.config, opts.now ?? Date.now())) {
+    const at = new Date(r.at).toLocaleTimeString('en-GB', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    info(`${r.provider} resets at ${at}, inside the night: tonight gets two days of its quota.`);
+  }
 }
 
 export function runReport(opts: { cwd?: string; now?: number }): void {
