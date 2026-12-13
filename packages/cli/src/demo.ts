@@ -88,7 +88,7 @@ export function buildDemo(dir: string, now = Date.now()): string {
   });
   const G = 'groq/openai/gpt-oss-120b',
     g20 = 'groq/openai/gpt-oss-20b',
-    GM = 'gemini/gemini-flash-latest';
+    GM = 'groq/qwen/qwen3.8-27b';
   const stories = {
     spec_hash: 'sha256:' + 'ab'.repeat(32),
     stories: [
@@ -198,7 +198,8 @@ export function buildDemo(dir: string, now = Date.now()): string {
   st.counters.ticks_tonight = 17;
   st.counters.nights = 1;
   st.next_wake = new Date(now + 22 * 60_000).toISOString();
-  st.next_wake_reason = 'groq tokens-per-minute window; gemini resting until it refills';
+  st.next_wake_reason =
+    'every usable model is resting: gpt-oss-20b for its daily limit, the rest for a short backoff';
   st.pr_url = 'https://github.com/you/habit-tracker/pull/3';
   st.notes = [
     {
@@ -209,7 +210,7 @@ export function buildDemo(dir: string, now = Date.now()): string {
     {
       at: at(3),
       level: 'warn',
-      text: 'groq/openai/gpt-oss-20b hit its daily token limit; back at 05:30 IST.',
+      text: 'groq/openai/gpt-oss-20b hit its daily token limit; Groq said to retry in 41 minutes.',
     },
   ];
   saveState(state, {

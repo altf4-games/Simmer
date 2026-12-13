@@ -1,5 +1,6 @@
 import {
   admit,
+  eligible,
   BRAND,
   type Config,
   effectiveLimits,
@@ -67,7 +68,7 @@ export function storyStatus(s: Story): Status {
 function storyNote(t: Theme, s: Story): string {
   const real = s.attempts.filter((a) => a.result !== 'error');
   const last = s.attempts.at(-1);
-  const model = (m: string) => m.split('/').slice(1).join('/') || m;
+  const model = (m: string) => m.split('/').pop() || m;
   switch (s.status) {
     case 'passed': {
       const pass = s.attempts.find((a) => a.result === 'pass');
@@ -139,12 +140,35 @@ interface QuotaRow {
 export function quotaRows(t: Theme, m: DashboardModel): QuotaRow[] {
   const rows: QuotaRow[] = [];
   const tz = m.config.schedule.timezone;
+  // Why a model would not be routed, other than its quota (privacy, strength, size). A key that is
+  // missing is checked separately so the reason can say so plainly.
+  const notUsed = new Map<string, string>();
+  for (const e of eligible(m.registry, m.config, {
+    tier: 'implementer',
+    kinds: ['free_api'],
+    tokens: 0,
+    minStrength: 1,
+    preferStrongest: false,
+    keysPresent: m.registry.map((p) => p.id),
+  }).excluded) {
+    const i = e.indexOf(': ');
+    const why = e.slice(i + 2);
+    notUsed.set(e.slice(0, i), /may train/.test(why) ? 'may train on your code' : why);
+  }
   for (const p of m.registry) {
     if (!p.routable || p.kind !== 'free_api') continue;
     const used = new Set(m.ledger.rows.filter((r) => r.provider === p.id).map((r) => r.model));
     if (!m.keys.includes(p.id) && !used.size) continue;
     // With many models (OpenRouter's free list), show the ones actually used.
     const models = p.models.filter((x) => x.routable && (used.size === 0 || used.has(x.id)));
+    const reasons = models.map((x) =>
+      !m.keys.includes(p.id) ? 'no key' : notUsed.get(`${p.id}/${x.id}`),
+    );
+    // A provider that is off entirely gets one row, not one per model.
+    if (models.length > 1 && reasons.every((r) => r && r === reasons[0])) {
+      rows.push({ label: p.id, fraction: null, note: t.muted(`not used: ${reasons[0]}`) });
+      continue;
+    }
     for (const model of models) {
       const h = { provider: p, model };
       const a = admit(m.ledger, h, { tokens: 1 }, m.now);
@@ -163,7 +187,9 @@ export function quotaRows(t: Theme, m: DashboardModel): QuotaRow[] {
         }
       }
       const label = `${p.id} ${t.muted('·')} ${model.id.split('/').pop()}`;
-      if (!a.ok && a.kind === 'removed')
+      const why = !m.keys.includes(p.id) ? 'no key' : notUsed.get(`${p.id}/${model.id}`);
+      if (why) rows.push({ label, fraction: null, note: t.muted(`not used: ${why}`) });
+      else if (!a.ok && a.kind === 'removed')
         rows.push({ label, fraction: 0, note: t.block('looks removed from the free tier') });
       else if (!a.ok && a.until)
         rows.push({

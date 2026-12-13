@@ -8,3 +8,4 @@ packages/core/src/registry/shipped.ts
 packages/cli/src/embedded.ts
 research_notes/
 reports/
+site/src/dashboard.json

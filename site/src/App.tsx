@@ -1,7 +1,25 @@
 import { type Hour, type Kind, NIGHT } from './night.ts';
 import { FREE_ROWS } from './registry.ts';
+import { Terminal } from './Terminal.tsx';
 
 const REPO = 'https://github.com/altf4-games/Simmer';
+
+const RECIPE = `# Word count CLI
+
+## What to build
+A command-line tool like wc: counts lines, words and characters in files
+or standard input, and prints a total when given more than one file.
+
+## Do not build
+- A database, an HTTP API or a UI
+- Any runtime dependency
+
+## Done means
+- \`wc hello.txt\` on "hello world\\n" prints "1 2 12 hello.txt"
+- \`wc missing.txt\` prints an error to stderr and exits 1
+
+## Notes for the builder
+Put counting in src/count.ts as a pure function on strings.`;
 
 const LABEL: Record<Kind, string> = {
   pass: 'passed',
@@ -78,7 +96,19 @@ export function App() {
       ))}
 
       <section className="day">
+        <div className="hour hour--day" aria-hidden="true">
+          07<span>:00</span>
+        </div>
         <div className="col">
+          <h2>What the terminal says when you wake up</h2>
+          <p>
+            Type <code>simmer</code> with nothing after it. Green ticks are stories whose frozen
+            tests pass and are committed. The diamond is a story the tool gave up on, with the
+            reason. The quota bars come from the rate-limit headers the providers sent back, not
+            from the documentation.
+          </p>
+          <Terminal />
+
           <h2>Set it up once</h2>
           <p>
             You need a GitHub repo you own and one API key per provider, made just for Simmer so a
@@ -99,6 +129,21 @@ npx simmer-cli start`}
             acceptance tests first, and shows you the scope before anything runs. Ask for a clone of
             a named product and it plans an original one instead. <code>start</code> prints the
             estimate as a range with a confidence label. Then you go to sleep.
+          </p>
+
+          <h2>Say what you mean in RECIPE.md</h2>
+          <p>
+            One line is enough to start. A recipe is better: a short file in your repo with what to
+            build, what done looks like, what never to build and the stack. The planner turns the
+            &ldquo;done means&rdquo; lines into the frozen tests, and the notes go out with every
+            story. <code>simmer recipe --example wordcount-cli</code> writes this one:
+          </p>
+          <pre className="file">
+            <code>{RECIPE}</code>
+          </pre>
+          <p>
+            Write it yourself, and keep it short. A study of agent context files found that files
+            written by a model made agents worse at the task.
           </p>
 
           <h2>The limits it plans around</h2>
@@ -135,6 +180,24 @@ npx simmer-cli start`}
               </tbody>
             </table>
           </div>
+
+          <h2>The first real night</h2>
+          <p>
+            The night at the top of this page is simulated. This one happened. On 13 December 2026
+            Simmer ran on a laptop with only a free Groq key and built the recipe above. In 35
+            minutes it ran 81 ticks and made 51 model calls, about 229,000 tokens between three
+            models, and paid nothing. It waited out the 8,000-tokens-a-minute limit about once a
+            minute, then hit its own cap of 80 ticks a night and stopped.
+          </p>
+          <p>
+            Three of the seven stories passed: the project skeleton, the counting logic and reading
+            from standard input. The other four did not. One model answered that the story was too
+            big for one edit and asked to park it. For the single-file story, the models printed the
+            file path as it was given, the way <code>wc</code> does, and the frozen test expected
+            only the file name. The test was wrong, and no model can change a frozen test, so that
+            one needs a person. The run also turned up seven bugs in Simmer itself, all fixed the
+            same night.
+          </p>
 
           <h2>What it will not do</h2>
           <p>

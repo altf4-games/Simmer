@@ -9,7 +9,7 @@ import { buildDemo } from '../src/demo.ts';
 import { events, statusJson } from '../src/commands/dash.ts';
 import { completionScript, welcomeLines } from '../src/commands/welcome.ts';
 import { box, duration, meter, relative } from '../src/tui/components.ts';
-import { renderDashboard, type DashboardModel } from '../src/tui/dashboard.ts';
+import { quotaRows, renderDashboard, type DashboardModel } from '../src/tui/dashboard.ts';
 import {
   detectColorLevel,
   makeTheme,
@@ -112,6 +112,22 @@ describe('dashboard', () => {
     expect(out).toMatch(/groq · gpt-oss-20b +░+ +back in/);
     expect(out).toContain('Needs you');
     expect(out).toContain('https://github.com/you/habit-tracker/pull/3');
+  });
+
+  it('says which quota rows Simmer will not use, and why', () => {
+    const m = demoModel({ keys: ['groq', 'openrouter', 'gemini'] });
+    m.config.privacy.private_code = true;
+    const rows = quotaRows(plain, m);
+    const or = rows.filter((r) => r.label.startsWith('openrouter'));
+    expect(or.length).toBeGreaterThan(0);
+    for (const r of or) {
+      expect(r.note).toMatch(/not used: may train on your code/);
+      expect(r.fraction).toBeNull();
+    }
+    const gem = rows.find((r) => r.label.startsWith('gemini'));
+    expect(gem?.note).toMatch(/not used: (no key|may train)/);
+    expect(rows.filter((r) => r.label.startsWith('gemini'))).toHaveLength(1);
+    expect(rows.find((r) => r.label.startsWith('groq'))?.note).not.toMatch(/not used/);
   });
 
   it('never exceeds the terminal width', () => {
