@@ -33,6 +33,9 @@ const UPSTREAM_TRANSIENT = [/upstream_provider_shared_pool/i, /temporarily rate-
 export function classifyHttp(status: number, body: string, signals: Signals): OutcomeClass {
   if (status >= 200 && status < 300) return 'ok';
   if (status === 413) return 'too_large';
+  // Groq's OTPM is a per-minute bucket on *expected* output (max_tokens): a 429 that says "too
+  // large" on output tokens per minute clears within a minute (observed), so it is a wait.
+  if (status === 429 && /output tokens per minute|\(OTPM\)/i.test(body)) return 'rate_limited';
   if (TOO_LARGE.some((r) => r.test(body)) && (status === 400 || status === 429)) return 'too_large';
   if (status === 401) return 'auth';
   if (signals.exhausted_http.includes(status) || status === 429) {

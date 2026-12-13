@@ -306,3 +306,20 @@ describe('Claude subscription limits', () => {
     );
   });
 });
+
+describe("Groq's output-tokens-per-minute limit (seen live 2026-12-13)", () => {
+  const body =
+    '{"error":{"message":"Request too large for model `qwen/qwen3.8-27b` in organization `org_x` service tier `on_demand` on output tokens per minute (OTPM): Limit 1000, Requested 3064. The request\'s expected output tokens exceed the enforced limit; reduce max_tokens","type":"tokens","code":"rate_limit_exceeded"}}';
+  it('is a short wait, not "too large": the same request passed seconds later', () => {
+    const signals = { headers: {}, exhausted_http: [429], removed_http: [402, 403, 404] };
+    expect(classifyHttp(429, body, signals as never)).toBe('rate_limited');
+    // The input-side wording still means the request can never fit.
+    expect(
+      classifyHttp(
+        413,
+        'Request too large for model on tokens per minute (TPM): Limit 8000, Requested 9100',
+        signals as never,
+      ),
+    ).toBe('too_large');
+  });
+});
