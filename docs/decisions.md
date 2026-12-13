@@ -116,3 +116,7 @@ workspace, an inherited secret variable, or open a socket. It is weaker than Doc
 pid limits; system directories are readable), and is documented as such. Order: Docker, then
 namespaces, then refuse unless SIMMER_UNSAFE_NO_SANDBOX=1. `SIMMER_SANDBOX=docker-only` disables
 the namespace backend.
+
+## 2026-12-13: park on a suspect test instead of splitting
+
+In the first real local run, S03's frozen test passed a full temp path and expected only the file name; the models printed the path as given (as `wc` does) and every rung failed. Splitting would not have helped. When two different models fail the same single test with the same normalised assertion (temp paths and stack frames removed), the ladder now parks with "the test may be wrong" and `simmer story` explains how to fix it by hand. Crashes and import errors are excluded: those point at the code. A one-model repeat is not enough.

@@ -37,6 +37,29 @@ describe('ladder', () => {
     expect(nextStep(s, c)).toEqual({ action: 'split' });
   });
 
+  it('parks instead of splitting when two models fail one test the same way (suspect test)', () => {
+    const c = config();
+    const same = (model: string, rung: 'first' | 'retry_same' | 'stronger_free', dir: string) => ({
+      ...failed(model, rung),
+      tests_failed: ['tests/acceptance/s03.test.ts > prints the name'],
+      failure_excerpt: `AssertionError: expected '1 2 12 /tmp/${dir}/hello.txt' to be '1 2 12 hello.txt'`,
+    });
+    const s = story('S03', {
+      acceptance: ['a', 'b'],
+      attempts: [
+        same('groq/x', 'first', 'a'),
+        same('groq/x', 'retry_same', 'b'),
+        same('groq/y', 'stronger_free', 'c'),
+      ],
+    });
+    const step = nextStep(s, c);
+    expect(step.action).toBe('park');
+    expect(step).toMatchObject({
+      reason: expect.stringMatching(/^the test may be wrong: 2 models/),
+    });
+    expect((step as { reason: string }).reason).toContain("to be '1 2 12 hello.txt'");
+  });
+
   it('a manual retry restarts the ladder from the first rung, history kept', () => {
     const c = config();
     let s = story('S01', { size_class: 'XS' });

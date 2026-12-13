@@ -55,10 +55,11 @@ Colour follows `NO_COLOR` and `FORCE_COLOR`. `SIMMER_ASCII=1` swaps the box draw
 
 The generator may answer `PARK: <why>` instead of a patch. When two different models say a story cannot be done, it is parked with their reason and the night moves on to stories that do not depend on it. Parked stories are in the morning report, never dropped.
 
-Three more checks keep "green" honest:
+Four more checks keep "green" honest:
 
 - **Test lint** at planning time flags acceptance tests that cannot fail: no assertions, only literals, `.skip`, network calls.
 - **Special-casing check**: a patch that compares against the tests' own distinctive literals, or checks whether it is running under a test, is rejected and the model is told to implement the general behaviour.
+- **Suspect tests**: when two different models fail the same frozen test with the same assertion, the story is parked with "the test may be wrong" instead of being split. In the first real run the test passed a full path and expected only the file name. Fix the test by hand on the work branch, commit, and `simmer retry` the story.
 - **Flaky tests**: failing test files are run once more. A test from an earlier story that passes on the rerun counts as flaky and is reported; the current story's own tests must pass cleanly.
 
 ## The safety split

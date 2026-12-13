@@ -1,3 +1,4 @@
+import { suspectTest } from './suspect.ts';
 import type { Config, Policy } from '../config.ts';
 import type { ProviderKind } from '../registry/schema.ts';
 import type { Rung, Story } from '../stories.ts';
@@ -102,6 +103,14 @@ export function nextStep(
         feedFailure: attempts.length > 0,
       };
     }
+  }
+  // Different models agreeing against one frozen test: splitting will not help, a person must look.
+  const suspect = suspectTest(round);
+  if (suspect) {
+    return {
+      action: 'park',
+      reason: `the test may be wrong: ${suspect.models} models failed ${suspect.test} the same way (${suspect.assertion}). Frozen tests can only be changed by hand.`,
+    };
   }
   return canSplit(story, config)
     ? { action: 'split' }

@@ -6,7 +6,7 @@ import { box, clock, glyph, relative, rule, type Status } from '../tui/component
 import { renderDashboard, storyStatus, type DashboardModel } from '../tui/dashboard.ts';
 import { LiveRegion, restoreCursorOnExit } from '../tui/live.ts';
 import { padEnd, termWidth, theme, truncate, wrap } from '../tui/term.ts';
-import { CliError, hint, ok } from '../ui.ts';
+import { CliError, hint, info, ok } from '../ui.ts';
 import { VERSION } from '../version.ts';
 import { currentEstimate, openWorkspace, providerKeys } from './control.ts';
 
@@ -319,7 +319,12 @@ export function runStory(opts: { cwd?: string; id: string; now?: number }): void
     }
   }
   console.log('');
-  if (s.status === 'parked') hint(`${BRAND.bin} retry ${s.id}`);
+  if (s.status === 'parked' && s.park_reason?.startsWith('the test may be wrong')) {
+    info(
+      `If the test is wrong, fix it on the ${BRAND.workBranch} branch (it is frozen only for the models), commit, then:`,
+    );
+    hint(`${BRAND.bin} retry ${s.id}`);
+  } else if (s.status === 'parked') hint(`${BRAND.bin} retry ${s.id}`);
   else if (s.status === 'pending' || s.status === 'in_progress') hint(`${BRAND.bin} skip ${s.id}`);
 }
 
