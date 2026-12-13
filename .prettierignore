@@ -6,3 +6,5 @@ coverage/
 site/dist/
 packages/core/src/registry/shipped.ts
 packages/cli/src/embedded.ts
+research_notes/
+reports/

@@ -138,6 +138,7 @@ export function parsePlan(text: string, maxStories = 25): ParsedPlan {
     attempts: [],
     parent: null,
     park_reason: null,
+    retry_from: 0,
   }));
   const ids = new Set(stories.map((s) => s.id));
   for (const s of stories) {

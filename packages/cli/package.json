@@ -28,7 +28,8 @@
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepack": "node build.mjs"
+    "prepack": "node build.mjs",
+    "demo": "node --conditions=source scripts/demo.ts"
   },
   "dependencies": {
     "commander": "^14",

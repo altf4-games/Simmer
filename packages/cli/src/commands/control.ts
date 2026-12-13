@@ -3,13 +3,10 @@ import { join } from 'node:path';
 import {
   BRAND,
   dailyCapacity,
-  findModel,
-  admit,
   estimate,
   type Estimate,
   formatEstimate,
   observations,
-  progress,
   renderReport,
   SHIPPED_REGISTRY,
   velocity,
@@ -28,7 +25,7 @@ import { loadDotEnv } from '../env.ts';
 import { ensureWorktrees, repoRoot, repoSecretNames } from '../repo.ts';
 import { c, CliError, heading, info, ok, warn } from '../ui.ts';
 
-function open(cwd?: string): { root: string; ws: Workspace; statePath: string } {
+export function openWorkspace(cwd?: string): { root: string; ws: Workspace; statePath: string } {
   const root = repoRoot(cwd);
   loadDotEnv(root);
   const p = ensureWorktrees(root, { create: false });
@@ -82,7 +79,7 @@ export function currentEstimate(ws: Workspace, now: number, keys: string[]): Est
 }
 
 export function runEta(opts: { cwd?: string; now?: number }): void {
-  const { root, ws } = open(opts.cwd);
+  const { root, ws } = openWorkspace(opts.cwd);
   const k = providerKeys(root, ws);
   const e = currentEstimate(ws, opts.now ?? Date.now(), k.keys);
   heading('Estimate');
@@ -94,60 +91,8 @@ export function runEta(opts: { cwd?: string; now?: number }): void {
   if (e.firstNight.length) info(`A sensible first night: ${e.firstNight.join(', ')}.`);
 }
 
-export function runStatus(opts: { cwd?: string; now?: number }): void {
-  const now = opts.now ?? Date.now();
-  const { ws } = open(opts.cwd);
-  const tz = ws.config.schedule.timezone;
-  const when = (iso: string | null) =>
-    iso
-      ? new Date(iso).toLocaleString('en-GB', {
-          timeZone: tz,
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        })
-      : 'never';
-  heading(`${BRAND.name} status`);
-  if (ws.state.kill_switch.stopped)
-    warn(`stopped: ${ws.state.kill_switch.reason ?? 'no reason recorded'}`);
-  if (ws.stories) {
-    const pr = progress(ws.stories.stories);
-    info(`stories: ${pr.passed} passed, ${pr.parked} parked, ${pr.pending} to go (of ${pr.total})`);
-  } else info('no plan yet');
-  info(
-    `last tick: ${when(ws.state.last_tick_at)}; ticks tonight: ${ws.state.counters.ticks_tonight}; nights: ${ws.state.counters.nights}`,
-  );
-  if (ws.state.next_wake && Date.parse(ws.state.next_wake) > now)
-    info(`sleeping until ${when(ws.state.next_wake)}: ${ws.state.next_wake_reason ?? ''}`);
-  if (ws.state.pr_url) info(`pull request: ${ws.state.pr_url}`);
-
-  heading('Quota');
-  if (ws.ledger.rows.length === 0) info('no calls recorded yet');
-  for (const row of ws.ledger.rows) {
-    const ref = findModel(ws.registry, `${row.provider}/${row.model}`);
-    const a = ref
-      ? admit(ws.ledger, { provider: ref.provider, model: ref.model }, { tokens: 1 }, now)
-      : null;
-    const until =
-      a && !a.ok && a.kind === 'wait'
-        ? a.until
-        : row.exhausted_until
-          ? Date.parse(row.exhausted_until)
-          : null;
-    const label = `${row.provider}/${row.model}`.padEnd(46);
-    const st = row.status === 'ok' ? '' : c.yellow(` [${row.status}]`);
-    if (until && until > now)
-      info(`${label} exhausted until ${when(new Date(until).toISOString())}${st}`);
-    else info(`${label} available${st}`);
-  }
-  const notes = ws.state.notes.filter((n) => n.level !== 'info').slice(-5);
-  if (notes.length) {
-    heading('Needs attention');
-    for (const n of notes) info(`${n.level === 'action' ? c.red('!') : c.yellow('-')} ${n.text}`);
-  }
-}
-
 export function runReport(opts: { cwd?: string; now?: number }): void {
-  const { root, ws, statePath } = open(opts.cwd);
+  const { root, ws, statePath } = openWorkspace(opts.cwd);
   const existing = readText(join(statePath, STATE_FILES.report));
   if (existing) {
     console.log(existing);
@@ -219,7 +164,7 @@ function dispatch(): boolean {
 
 export function runStart(opts: { cwd?: string; now?: number; noDispatch?: boolean }): void {
   const now = opts.now ?? Date.now();
-  const { root, ws, statePath } = open(opts.cwd);
+  const { root, ws, statePath } = openWorkspace(opts.cwd);
   if (!ws.stories)
     throw new CliError(`no plan yet. Run \`${BRAND.bin} plan "<what to build>"\` first.`);
   const e = currentEstimate(ws, now, providerKeys(root, ws).keys);
@@ -253,7 +198,7 @@ export function runStop(opts: {
   now?: number;
   noPush?: boolean;
 }): void {
-  const { root, ws, statePath } = open(opts.cwd);
+  const { root, ws, statePath } = openWorkspace(opts.cwd);
   setStopped(statePath, ws, true, opts.reason ?? `${BRAND.bin} stop`, opts.now ?? Date.now());
   commit(statePath, 'stop: kill switch set');
   if (!opts.noPush) pushBranches(root);
@@ -261,7 +206,7 @@ export function runStop(opts: {
 }
 
 export function runResume(opts: { cwd?: string; now?: number; noDispatch?: boolean }): void {
-  const { root, ws, statePath } = open(opts.cwd);
+  const { root, ws, statePath } = openWorkspace(opts.cwd);
   setStopped(statePath, ws, false, null, opts.now ?? Date.now());
   commit(statePath, 'resume: kill switch cleared');
   if (opts.noDispatch) return;

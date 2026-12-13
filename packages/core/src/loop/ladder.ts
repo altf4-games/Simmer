@@ -62,19 +62,21 @@ export function nextStep(
   config: Config,
   skip: ReadonlySet<Rung> = new Set(),
 ): LadderStep {
-  const attempts = story.attempts.filter((a) => a.result !== 'error');
-  const tokens = story.attempts.reduce((s, a) => s + a.tokens_in + a.tokens_out, 0);
+  // Only this round counts: a manual retry starts the ladder (and its caps) again.
+  const round = story.attempts.slice(story.retry_from);
+  const attempts = round.filter((a) => a.result !== 'error');
+  const tokens = round.reduce((s, a) => s + a.tokens_in + a.tokens_out, 0);
   const claudeOn = config.claude.mode !== 'off';
 
   if (
-    story.attempts.length >= config.caps.max_attempts_per_story ||
+    round.length >= config.caps.max_attempts_per_story ||
     tokens >= config.caps.max_tokens_per_story
   ) {
     return canSplit(story, config)
       ? { action: 'split' }
       : { action: 'park', reason: capReason(story, config, tokens) };
   }
-  const blocked = story.attempts.filter((a) => a.result === 'blocked').length;
+  const blocked = round.filter((a) => a.result === 'blocked').length;
   if (blocked >= 2) {
     return {
       action: 'park',
@@ -115,7 +117,7 @@ export function canSplit(story: Story, config: Config): boolean {
 }
 
 function capReason(story: Story, config: Config, tokens: number): string {
-  if (story.attempts.length >= config.caps.max_attempts_per_story) {
+  if (story.attempts.length - story.retry_from >= config.caps.max_attempts_per_story) {
     return `hit the cap of ${config.caps.max_attempts_per_story} attempts`;
   }
   return `hit the per-story token cap (${tokens} of ${config.caps.max_tokens_per_story})`;
@@ -133,6 +135,7 @@ export function splitStory(story: Story): [Story, Story] {
     status: 'pending' as const,
     parent: story.id,
     park_reason: null,
+    retry_from: 0,
   };
   const a: Story = {
     ...base,

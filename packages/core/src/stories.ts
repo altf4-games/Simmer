@@ -43,6 +43,8 @@ export const Story = z.object({
   attempts: z.array(Attempt).default([]),
   parent: z.string().nullable().default(null),
   park_reason: z.string().nullable().default(null),
+  /** Attempts before this index belong to an earlier round (a manual `retry`); the ladder ignores them. */
+  retry_from: z.number().int().nonnegative().default(0),
   /** Files the implementer should see first (repo map hint). */
   touches: z.array(z.string()).default([]),
 });

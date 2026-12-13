@@ -37,6 +37,17 @@ describe('ladder', () => {
     expect(nextStep(s, c)).toEqual({ action: 'split' });
   });
 
+  it('a manual retry restarts the ladder from the first rung, history kept', () => {
+    const c = config();
+    let s = story('S01', { size_class: 'XS' });
+    for (const r of ['first', 'retry_same', 'stronger_free'] as const)
+      s = { ...s, attempts: [...s.attempts, failed('m', r)] };
+    expect(nextStep(s, c).action).toBe('park');
+    s = { ...s, status: 'pending', retry_from: s.attempts.length };
+    expect(nextStep(s, c)).toMatchObject({ action: 'attempt', rung: 'first', feedFailure: false });
+    expect(s.attempts).toHaveLength(3);
+  });
+
   it('free_only never reaches a paid rung', () => {
     const c = config();
     let s = story('S01', { size_class: 'XS' });

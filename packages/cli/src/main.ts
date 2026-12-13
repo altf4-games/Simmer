@@ -1,12 +1,14 @@
 import { Command, Option } from 'commander';
 import { BRAND, parseRegistry, registryWarnings, SHIPPED_REGISTRY } from '@simmer/core';
 import { runAction } from './commands/action.ts';
-import { runEta, runReport, runResume, runStart, runStatus, runStop } from './commands/control.ts';
+import { runEta, runReport, runResume, runStart, runStop } from './commands/control.ts';
+import { runLog, runRetry, runSkip, runStatus, runStory, runWatch } from './commands/dash.ts';
+import { completionScript, runWelcome } from './commands/welcome.ts';
 import { runDoctor } from './commands/doctor.ts';
 import { runInit } from './commands/init.ts';
 import { runPlanCommand } from './commands/plan.ts';
 import { runLocal } from './commands/run.ts';
-import { c, CliError } from './ui.ts';
+import { c, CliError, hint } from './ui.ts';
 import { VERSION } from './version.ts';
 
 export function buildProgram(): Command {
@@ -16,7 +18,8 @@ export function buildProgram(): Command {
     .description(
       `${BRAND.pitch}\n\nRuns in your own GitHub repo, with your own keys. Free tiers by default.`,
     )
-    .showHelpAfterError();
+    .showHelpAfterError()
+    .action(() => runWelcome());
 
   program
     .command('init')
@@ -67,8 +70,48 @@ export function buildProgram(): Command {
     .action((o: { dispatch: boolean }) => runStart({ noDispatch: !o.dispatch }));
   program
     .command('status')
-    .description('progress, quota and anything that needs you')
-    .action(() => runStatus({}));
+    .description('progress, quota, estimate and anything that needs you')
+    .option('--json', 'machine-readable output')
+    .action((o: { json?: boolean }) => runStatus({ json: o.json }));
+  program
+    .command('watch')
+    .description('live dashboard (q to quit)')
+    .option(
+      '--refresh <seconds>',
+      'how often to fetch state from GitHub',
+      (v) => Number.parseInt(v, 10),
+      60,
+    )
+    .action((o: { refresh: number }) => runWatch({ refreshSeconds: o.refresh }));
+  program
+    .command('log')
+    .description('what happened, in order: attempts, passes, waits, notes')
+    .option('-n, --limit <n>', 'last n events', (v) => Number.parseInt(v, 10), 200)
+    .option('--json', 'machine-readable output')
+    .action((o: { limit: number; json?: boolean }) => runLog(o));
+  program
+    .command('story')
+    .argument('<id>', 'story id, e.g. S07 or 7')
+    .description('one story: tests, attempts, last failure')
+    .action((id: string) => runStory({ id }));
+  program
+    .command('retry')
+    .argument('<id>', 'story id')
+    .description('put a parked story back in the queue (the ladder starts again)')
+    .action((id: string) => runRetry({ id }));
+  program
+    .command('skip')
+    .argument('<id>', 'story id')
+    .option('-r, --reason <text>')
+    .description('park a story by hand; independent stories continue')
+    .action((id: string, o: { reason?: string }) => runSkip({ id, reason: o.reason }));
+  program
+    .command('completion')
+    .argument('<shell>', 'bash | zsh | fish')
+    .description('print a shell completion script')
+    .action((shell: string) => {
+      process.stdout.write(completionScript(shell, program));
+    });
   program
     .command('report')
     .description('print the morning report')
@@ -157,6 +200,7 @@ export async function main(argv = process.argv): Promise<void> {
   } catch (e) {
     if (e instanceof CliError) {
       console.error(`${c.red('error')} ${e.message}`);
+      if (e.hint) hint(e.hint);
       process.exitCode = e.exitCode;
       return;
     }

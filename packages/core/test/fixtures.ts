@@ -13,6 +13,7 @@ export function story(id: string, over: Partial<Story> = {}): Story {
     attempts: [],
     parent: null,
     park_reason: null,
+    retry_from: 0,
     touches: [],
     ...over,
   };
