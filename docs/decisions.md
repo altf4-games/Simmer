@@ -35,3 +35,12 @@ The action entrypoints live in `packages/actions` and are bundled into the CLI.
 ## 2026-12-13: Licence
 
 MIT, for the widest reuse of the registry and the benchmark data.
+
+## 2026-12-13: CI paused until Actions billing is fixed
+
+GitHub refused every job on the private repo with "recent account payments have failed or your
+spending limit needs to be increased". The repo owner must fix this in Billing; nothing in the repo
+can. Until then `ci.yml` is manual-only (so each push does not produce a failed run and an email),
+and all checks run locally before each push: `pnpm lint && pnpm typecheck && pnpm test &&
+pnpm check:pins && pnpm scan:keys`. The Phase 0 hosted-runner checks (`phase0-docker`,
+`phase0-chain`) are written and waiting; their results are still **unverified**.
