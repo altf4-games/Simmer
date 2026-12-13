@@ -1,32 +1,41 @@
-# Build state (unattended overnight build, started 2026-12-13)
+# Build state
 
-This file lets any fresh session resume the build. Update it after each step.
-A cron watchdog on the build VM (`~/.local/bin/simmer-build-watchdog.sh`) resumes the build after a
-session limit and removes itself when this file says `STATUS: DONE`.
+The unattended build of 2026-12-13 is finished. This file records what exists, what does not, and what needs a person.
 
-STATUS: IN PROGRESS
+STATUS: DONE
 
-## Plan (in order)
+## Built and tested
 
-- [x] Repo scaffold, toolchain, docs skeleton
-- [x] Phase 0: reality-check workflows written (BLOCKED from running: Actions billing on the account), header captures done for Groq/Gemini/OpenRouter. RFC 8291 test comes with Phase 6.
-- [x] Phase 1: registry schema + providers.yml, ledger (windows, classification). `doctor` comes with the CLI.
-- [x] Phase 2: edit format, stories, ladder, router, adapters, prompt, tick planner, actions stages (plan/generate/prepare/test/publish) with e2e tests
-- [ ] Phase 3: three-job workflow templates, path allowlist, key scanner, package gate, malicious fixtures
-- [ ] Phase 4: scheduler (next_wake, chain dispatch, cron layers, pinger worker), kill switch
-- [ ] Phase 4b: money budgets, policy, anthropic_api + claude_code_cli adapters, limit-text parser
-- [x] Phase 5: estimator (calibration 83-93% on synthetic replays)
-- [ ] Phase 6: notify-worker (VAPID, RFC 8291 in Web Crypto, D1, rate limits), ntfy/Discord fallbacks
-- [x] Phase 7 core: classifier, scope tables, Stripe guard, CREDITS.md check, planner (CLI flow pending)
-- [ ] Phase 8: bake-off harness + benchmark method (live runs deferred)
-- [ ] Phase 9: CLI polish, README, docs site content, landing page (React/Vite), REPORT for the user
+All of this passes `./scripts/check.sh` (lint, typecheck, 298 tests in 22 files, action pins, key scan).
 
-## Next up
+| Phase                | State                                                                                                                                                                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Reality checks    | Workflows written (`phase0-docker.yml`, `phase0-chain.yml`). **Not run**: GitHub Actions is blocked on this account by billing. Header fixtures captured live for Groq, Gemini and OpenRouter. RFC 8291 worked example passes.                                            |
+| 1. Ledger + registry | Done. Replaying captured headers gives correct `exhausted_until`; 402/403/404 classified as removed, never as rate limits.                                                                                                                                                |
+| 2. Core loop         | Done. Five tick stages with end-to-end tests on real git repos: pass and checkpoint, blocked `.github` write, fail then retry with test output, 429 then sleep, kill switch, corrupted state file.                                                                        |
+| 3. Safety split      | Done in the workflow template (actionlint clean) and in code: path allowlist, content scan, package gate, key scanner, SHA pins, 13 hostile fixtures. Docker isolation on hosted runners is unproven until Phase 0 runs.                                                  |
+| 4. Scheduler         | `next_wake`, self-dispatch, staggered cron, kill switch. The external pinger Worker is not built (cut list item 4).                                                                                                                                                       |
+| 4b. Paid + Claude    | Money gate with worst-case cost and 80% stop, adversarial tests. Anthropic adapter. Mode B (`simmer run --local` with the user's own `claude`) built and tested against a fake binary. Mode C not built (cut list item 1). Anthropic prices are left empty until checked. |
+| 5. Estimator         | Monte Carlo over the ladder and reset epochs; P50/P80 with confidence label; synthetic calibration covers 82-93% of replays across five seeds.                                                                                                                            |
+| 6. Notifications     | Relay Worker (D1, VAPID, RFC 8291 in Web Crypto, rate limits, push-host allowlist) with an opt-in page; ntfy and Discord fallbacks. Not deployed. Not tested on a real browser or phone.                                                                                  |
+| 7. Scoping + legal   | Brand rewrite, refusals, scope tables, Stripe live-key guard, CREDITS.md check.                                                                                                                                                                                           |
+| 8. Bake-off          | Runner and scoring rule built; one brief (`cli-wordcount`). No live bake-off run yet.                                                                                                                                                                                     |
+| 9. Polish            | CLI (`init`, `doctor`, `plan`, `eta`, `start`, `status`, `report`, `stop`, `resume`, `run --local`, `registry`), README, threat model, configuration, Claude and registry docs, landing site.                                                                             |
 
-CLI (commander) -> workflow templates -> notify-worker -> landing site -> README/docs -> bench harness -> morning summary.
+Two live planner calls on Groq's free tier worked end to end and led to three fixes (scope creep, false precision in the estimate, key detection); see `docs/decisions.md`.
 
-## Notes for the next session
+## Needs a person
 
-- Node lives in `~/.local/node/bin` (prefix PATH). pnpm 9.
-- Keys: `.env` (GROQ, GEMINI) and `OPENROUTER_API_KEY` in the shell. Free calls only.
-- Do not deploy anything. Do not touch other repos. Push straight to `main`, never force-push.
+In rough order:
+
+1. **Fix GitHub Actions billing** on the account, then run `phase0-docker` and `phase0-chain` from the Actions tab. They check the two biggest assumptions: that `docker --network none` isolates tests on hosted runners, and that a self-dispatch chain keeps going.
+2. **Re-enable CI on push** in `.github/workflows/ci.yml` (it is `workflow_dispatch` only because of billing).
+3. **Publish the CLI to npm** before any repo can run a tick: generated workflows call `npx simmer-cli@0.1.0`. From `packages/cli`: `pnpm publish --access public`. Check the name first: `simmer-cli` was free on 2026-12-13.
+4. **Deploy the landing site** to Vercel: import the repo, set the root directory to `site`. `site/vercel.json` holds the build command and security headers.
+5. **Deploy the relay** to Cloudflare if you want web push: steps in `packages/notify-worker/README.md`. ntfy or Discord work without it.
+6. **Run the bake-off** on a machine with Docker: `bench/README.md`.
+7. Write the other two bake-off briefs (CRUD API, small web UI) and check Anthropic's prices into the registry if you want paid escalation.
+
+## Facts still unverified
+
+See the list at the end of CLAUDE.md and `docs/verified-facts.md`. The ones that matter first: Docker isolation on hosted runners, chain reliability, the Claude limit-message wording and time zone, and the push-service host list.
