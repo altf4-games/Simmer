@@ -54,6 +54,11 @@ export const ModelEntry = z.object({
   context_tokens: z.number().int().positive().nullable().default(null),
   max_output_tokens: z.number().int().positive().nullable().default(null),
   tiers: z.array(Tier).default(['implementer']),
+  /**
+   * Relative coding strength, 1 (weak) to 5 (strong). A prior used by the escalation ladder's
+   * "stronger model" rung until the bake-off measures passes per 100K tokens.
+   */
+  strength: z.number().int().min(1).max(5).default(3),
   limits: z.partialRecord(LimitName, z.number().nonnegative()).default({}),
   reset: z.partialRecord(LimitName, resetRule).default({}),
   /** USD per million tokens. `null` means unknown: paid routing refuses unknown prices. */

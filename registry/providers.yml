@@ -4,6 +4,7 @@
 # Sources and confidence live in docs/verified-facts.md. Do not invent numbers: leave a limit
 # out (the ledger learns it from the first 429) and say so in `notes`.
 #
+# strength: 1-5 relative coding strength. A PRIOR set by hand on 2026-12-13; the bake-off replaces it.
 # reset rules: continuous | rolling | rolling_or_unknown | one_time | monthly[:<tz>] | fixed_daily:<tz>
 
 - id: groq
@@ -35,16 +36,19 @@
     (captured), so 8K TPM caps the size of any single request on the free tier.
   models:
     - id: openai/gpt-oss-120b
+      strength: 4
       context_tokens: 131072
       max_output_tokens: 65536
       tiers: [planner, implementer, fixer]
       limits: { rpm: 30, rpd: 1000, tpm: 8000, tpd: 200000 }
     - id: openai/gpt-oss-20b
+      strength: 2
       context_tokens: 131072
       max_output_tokens: 65536
       tiers: [implementer, fixer]
       limits: { rpm: 30, rpd: 1000, tpm: 8000, tpd: 200000 }
     - id: qwen/qwen3.8-27b
+      strength: 3
       context_tokens: 131072
       max_output_tokens: 16384
       tiers: [implementer, fixer]
@@ -80,10 +84,12 @@
     Context sizes from the native model list (inputTokenLimit), captured 2026-12-13.
   models:
     - id: gemini-flash-latest
+      strength: 4
       context_tokens: 1048576
       max_output_tokens: 65536
       tiers: [planner, implementer, fixer]
     - id: gemini-flash-lite-latest
+      strength: 2
       context_tokens: 1048576
       max_output_tokens: 65536
       tiers: [implementer, fixer]
@@ -119,10 +125,12 @@
     The free model list rotates; poll /api/v1/models.
   models:
     - id: nvidia/nemotron-3.5-lightning:free
+      strength: 2
       context_tokens: 1000000
       tiers: [implementer, fixer]
       limits: { rpm: 20, rpd: 50 }
     - id: google/gemma-4-31b-it:free
+      strength: 3
       context_tokens: 262144
       tiers: [implementer, fixer]
       limits: { rpm: 20, rpd: 50 }
@@ -256,10 +264,13 @@
     model with an unknown price. Set a monthly spend limit in the Console as well as Simmer's budget.
   models:
     - id: claude-sonnet-5-5
+      strength: 5
       tiers: [planner, implementer, fixer]
     - id: claude-opus-5-5
+      strength: 5
       tiers: [planner, implementer, fixer]
     - id: claude-haiku-5-5
+      strength: 3
       tiers: [implementer, fixer]
 
 - id: claude-code
@@ -278,4 +289,5 @@
     Off unless policy allows agent_subscription and claude_mode is set.
   models:
     - id: default
+      strength: 5
       tiers: [planner, implementer, fixer]
