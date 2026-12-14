@@ -217,3 +217,14 @@ describe('simmer retry', () => {
     }
   });
 });
+
+import { stopMessage } from '../src/commands/run.ts';
+
+describe('run --local stop line', () => {
+  it('says how to approve a plan locally, and does not repeat "stopped:"', () => {
+    expect(
+      stopMessage('stopped: awaiting approval: review the plan, then run `simmer start`'),
+    ).toMatch(/start --no-dispatch/);
+    expect(stopMessage('stopped: kill switch')).toBe('stopped: kill switch');
+  });
+});

@@ -138,7 +138,7 @@ Pick one or more: web push through the relay in `packages/notify-worker` (you de
 
 ## Running on your own machine
 
-`simmer run --local` runs the same stages in a loop on your computer, with keys from your shell or a `.env` file in the repo (keep it out of git). On a laptop, waiting for a reset inside the process is fine. In a terminal each tick has a live line (story, model, stage, elapsed time) and quota waits count down; piped to a file, only the result lines are written.
+`simmer run --local` runs the same stages in a loop on your computer (after `simmer plan` and `simmer start --no-dispatch`, which approves the plan without starting a GitHub run), with keys from your shell or a `.env` file in the repo (keep it out of git). On a laptop, waiting for a reset inside the process is fine. In a terminal each tick has a live line (story, model, stage, elapsed time) and quota waits count down; piped to a file, only the result lines are written.
 
 Tests still run with no network and no secrets. Docker is used when it is available. On Linux without Docker, Simmer uses an unprivileged namespace sandbox (`unshare`): no network, a read-only view of the system, only the project directory writable, none of your environment variables or home directory visible, a process cap and a hard time limit. It has no memory limit, so Docker is the stronger of the two. Set `SIMMER_SANDBOX=docker-only` to refuse the namespace sandbox. If neither is available, tests do not run.
 

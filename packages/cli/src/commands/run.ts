@@ -133,7 +133,7 @@ async function loop(
       warn(
         `resting until ${new Date(Date.parse(d.until)).toLocaleString('en-GB', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit' })}: ${waitReason(d.reason)}. Run again then, or let the workflow wake it.`,
       );
-    else warn(`stopped: ${d.reason ?? d.kind}`);
+    else warn(stopMessage(d.reason ?? d.kind));
     return;
   }
 }
@@ -160,4 +160,12 @@ function keepRecentRuns(dir: string, keep: number): void {
   const runs = readdirSync(dir).sort();
   for (const old of runs.slice(0, Math.max(0, runs.length - keep + 1)))
     rmSync(join(dir, old), { recursive: true, force: true });
+}
+
+/** The line printed when a local run stops for a reason other than quota or being done. */
+export function stopMessage(reason: string): string {
+  const r = reason.replace(/^(?:stopped:\s*)+/, '');
+  if (/awaiting approval/.test(r))
+    return `the plan is not approved yet. Review it, then run \`${BRAND.bin} start --no-dispatch\` and run again.`;
+  return `stopped: ${r}`;
 }

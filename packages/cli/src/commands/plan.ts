@@ -364,5 +364,7 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
   info(
     `Read the spec in .${BRAND.bin}/state/spec.md and the tests in .${BRAND.bin}/work/tests/acceptance/.`,
   );
-  info(`Then run \`${BRAND.bin} eta\` for an estimate and \`${BRAND.bin} start\` to begin.`);
+  info(
+    `Then run \`${BRAND.bin} eta\` for an estimate and \`${BRAND.bin} start\` to begin (on this machine: \`${BRAND.bin} start --no-dispatch\`, then \`${BRAND.bin} run --local\`).`,
+  );
 }
