@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { BRAND } from '@simmer/core';
@@ -72,11 +72,12 @@ export function dockerArgs(s: SandboxSpec): string[] {
  * directories (read-only), the Node install (read-only), the dependencies (read-only) and the
  * workspace (read-write), each at its own absolute path so symlinks still resolve. Home, other
  * files in /tmp, credentials and the parent environment are not there at all. The network
- * namespace has only a downed loopback. Weaker than Docker: no memory or pid limits (the timeout
- * still applies), and system directories are readable.
+ * namespace has only a downed loopback. Weaker than Docker: no memory limit, and system
+ * directories are readable. A process cap and a wall clock are set inside the namespace, so they
+ * hold even when the caller dies (an orphaned fork bomb once filled the machine's memory).
  */
 export const NAMESPACE_SCRIPT = `set -e
-WORK=$1; shift; RO=$1; shift; RW=$1; shift
+WORK=$1; shift; RO=$1; shift; RW=$1; shift; NPROC=$1; shift; SECS=$1; shift
 R=/mnt
 mount -t tmpfs -o size=64m tmpfs "$R"
 for d in /usr /bin /lib /lib64 /lib32 /sbin /etc; do
@@ -100,9 +101,35 @@ for p in $RW; do
 done
 IFS=$OLDIFS
 cd /
-exec chroot "$R" /usr/bin/env -i PATH="$SBX_PATH" HOME=/tmp CI=1 NODE_OPTIONS=--max-old-space-size=1536 /bin/sh -c 'cd "$0" && exec "$@"' "$WORK" "$@"`;
+# Limits that hold even if the parent dies: a process cap (RLIMIT_NPROC counts all of this user's
+# threads, so the caller passes its current count plus headroom) and a hard wall clock.
+prlimit --nproc="$NPROC" --pid $$
+exec timeout -s KILL "$SECS" chroot "$R" /usr/bin/env -i PATH="$SBX_PATH" HOME=/tmp CI=1 NODE_OPTIONS=--max-old-space-size=1536 /bin/sh -c 'cd "$0" && exec "$@"' "$WORK" "$@"`;
 
-export function namespaceArgs(s: SandboxSpec, readOnly: string[]): string[] {
+/** Headroom of threads a test run may add on top of what this user already runs. */
+export const NAMESPACE_EXTRA_THREADS = 512;
+
+/** Threads this user runs now (RLIMIT_NPROC counts threads per user, across the machine). */
+export function userThreads(): number {
+  try {
+    const out = execFileSync('ps', ['-L', '-u', String(process.getuid?.() ?? 0), '--no-headers'], {
+      encoding: 'utf8',
+      timeout: 5_000,
+    });
+    return out.split('\n').filter(Boolean).length;
+  } catch {
+    return 2048; // unknown: a generous cap is still a cap
+  }
+}
+
+export function namespaceArgs(
+  s: SandboxSpec,
+  readOnly: string[],
+  limits: { nproc: number; seconds: number } = {
+    nproc: userThreads() + NAMESPACE_EXTRA_THREADS,
+    seconds: 600,
+  },
+): string[] {
   return [
     '--user',
     '--map-root-user',
@@ -120,6 +147,8 @@ export function namespaceArgs(s: SandboxSpec, readOnly: string[]): string[] {
     cacheDirs(s.workspace)
       .map((d) => join(s.workspace, d))
       .join(':'),
+    String(limits.nproc),
+    String(limits.seconds),
     ...s.command,
   ];
 }
@@ -187,15 +216,22 @@ export function runSandboxed(
   }
   if (env[`${BRAND.envPrefix}SANDBOX`] !== 'docker-only' && namespaceAvailable()) {
     const ro = namespaceReadOnly(s.workspace);
-    const r = spawnSync('unshare', namespaceArgs(s, ro), {
-      encoding: 'utf8',
-      timeout: timeoutMs,
-      maxBuffer: 32 * 1024 * 1024,
-      env: {
-        PATH: process.env.PATH ?? '/usr/bin:/bin',
-        SBX_PATH: `${dirname(realpathSync(process.execPath))}:/usr/bin:/bin`,
+    const r = spawnSync(
+      'unshare',
+      namespaceArgs(s, ro, {
+        nproc: userThreads() + NAMESPACE_EXTRA_THREADS,
+        seconds: Math.max(5, Math.ceil(timeoutMs / 1000) + 5),
+      }),
+      {
+        encoding: 'utf8',
+        timeout: timeoutMs,
+        maxBuffer: 32 * 1024 * 1024,
+        env: {
+          PATH: process.env.PATH ?? '/usr/bin:/bin',
+          SBX_PATH: `${dirname(realpathSync(process.execPath))}:/usr/bin:/bin`,
+        },
       },
-    });
+    );
     return {
       exitCode: r.status ?? 1,
       stdout: r.stdout ?? '',

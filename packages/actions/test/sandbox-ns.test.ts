@@ -56,3 +56,29 @@ describe.skipIf(!ns)('namespace sandbox (no Docker, no root)', () => {
     ).toBe(3);
   });
 });
+
+describe.skipIf(!ns)('namespace sandbox limits', () => {
+  // A planner-written test once ran `npm test` inside a test: vitest started itself without end and,
+  // with no cap, filled the machine's memory. The cap must stop a fork storm.
+  it('caps how many processes a test run can start', () => {
+    const work = mkdtempSync(join(tmpdir(), 'simmer-ns-bomb-'));
+    const script =
+      'i=0; ok=0; while [ $i -lt 1500 ]; do i=$((i+1)); if sleep 20 2>/dev/null & then ok=$((ok+1)); fi; done 2>/dev/null; echo $ok > forks.txt';
+    const started = Date.now();
+    const r = runSandboxed(
+      { workspace: work, image: 'unused', command: ['/bin/sh', '-c', script] },
+      60_000,
+      { ...process.env },
+    );
+    expect(r.sandboxed).toBe(true);
+    const text = (() => {
+      try {
+        return readFileSync(join(work, 'forks.txt'), 'utf8');
+      } catch {
+        return '0';
+      }
+    })();
+    expect(Number(text.trim())).toBeLessThan(1500);
+    expect(Date.now() - started).toBeLessThan(60_000);
+  }, 90_000);
+});

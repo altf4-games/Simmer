@@ -136,3 +136,30 @@ describe('special-casing detector', () => {
     ).toEqual([]);
   });
 });
+
+import { lintAcceptanceTest as lintRecursion } from '../src/guards/testQuality.ts';
+
+describe('tests that start the test runner', () => {
+  const wrap = (body: string) =>
+    `import { describe, it, expect } from 'vitest';\nimport { execSync, spawnSync } from 'node:child_process';\nimport { run } from '../../src/cli';\ndescribe('x', () => { it('y', () => { ${body} expect(run).toBeDefined(); }); });`;
+  it('are problems: they start themselves again without end', () => {
+    for (const body of [
+      "execSync('npm test --silent');",
+      'execSync(`npm run test`);',
+      "spawnSync('npx vitest run', { shell: true });",
+      "spawnSync('vitest', ['run']);",
+      "execSync('pnpm test');",
+    ]) {
+      expect(lintRecursion('tests/acceptance/s01.test.ts', wrap(body)).problems.join()).toMatch(
+        /runs the test runner itself/,
+      );
+    }
+  });
+  it('running the CLI under test is fine', () => {
+    const r = lintRecursion(
+      'tests/acceptance/s03.test.ts',
+      wrap("spawnSync('node', ['src/cli.ts', 'hello.txt']);"),
+    );
+    expect(r.problems.join()).not.toMatch(/test runner/);
+  });
+});

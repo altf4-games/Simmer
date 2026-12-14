@@ -22,6 +22,9 @@ const LITERAL_EXPECT =
   /\bexpect\(\s*(?:-?\d[\d_.]*|'[^']*'|"[^"]*"|`[^`$]*`|true|false|null|undefined)\s*\)/g;
 const ANY_EXPECT = /\b(?:expect|assert(?:\.\w+)?)\s*\(/g;
 
+const RUNS_TESTS =
+  /\b(?:exec|execSync|execFile|execFileSync|spawn|spawnSync|execa)\s*\(\s*[`'"](?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b|\b(?:exec|execSync|execFile|execFileSync|spawn|spawnSync|execa)\s*\(\s*[`'"](?:npx\s+|pnpm\s+(?:exec\s+)?)?(?:vitest|jest)\b/;
+
 export function lintAcceptanceTest(
   path: string,
   source: string,
@@ -47,6 +50,12 @@ export function lintAcceptanceTest(
     warnings.push(`${name} does not import or run any project code; check that it tests the story`);
   if (/\bfetch\s*\(\s*['"`]https?:|\bhttps?\.(?:get|request)\s*\(\s*['"`]https?:/.test(src))
     problems.push(`${name} calls the network; tests run with no network`);
+  // A test that runs the test runner starts itself again, without end (seen live: S01 ran
+  // `npm test` and filled the machine's memory).
+  if (RUNS_TESTS.test(src))
+    problems.push(
+      `${name} runs the test runner itself (npm test, vitest, ...); that starts this test again without end. Check the config files instead`,
+    );
   if (
     /\b(?:Date\.now|new Date)\s*\(\s*\)|Math\.random\s*\(/.test(src) &&
     !/useFakeTimers|setSystemTime|vi\.mock|seed/.test(src)
