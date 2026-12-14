@@ -1,6 +1,6 @@
 {
   "name": "simmer-cli",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Waits out LLM rate limits and finishes the job anyway: overnight, test-gated builds in your own GitHub repo.",
   "license": "MIT",
   "type": "module",
