@@ -300,3 +300,19 @@ describe('simmer stop with a build running here', () => {
     expect(runningBuild(dir)).toBeNull();
   });
 });
+
+import { mkdirSync as mkd } from 'node:fs';
+import { staleTests } from '../src/commands/plan.ts';
+
+describe('re-planning', () => {
+  it('finds the old plan test files the new plan does not have', () => {
+    const work = mkdtempSync(join(tmpdir(), 'simmer-stale-'));
+    mkd(join(work, 'tests/acceptance/sub'), { recursive: true });
+    for (const f of ['s01.old.test.ts', 's01.new.test.ts', 'sub/s02.old.test.ts'])
+      writeState(join(work, 'tests/acceptance', f), '');
+    expect(staleTests(work, new Set(['tests/acceptance/s01.new.test.ts'])).sort()).toEqual([
+      'tests/acceptance/s01.old.test.ts',
+      'tests/acceptance/sub/s02.old.test.ts',
+    ]);
+  });
+});

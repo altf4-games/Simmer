@@ -1,5 +1,5 @@
 import { createInterface } from 'node:readline';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import {
   admit,
@@ -395,6 +395,9 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
     p.state,
     `plan: ${plan.stories.length} stories for "${(recipe?.title ?? request).slice(0, 60)}"`,
   );
+  // A new plan replaces the old one's tests: leftovers would sit next to the new ones, confuse the
+  // model, and fail anyone's `npm test` (seen live: 22 test files for a 10-story plan).
+  for (const path of staleTests(p.work, new Set(plan.tests.keys()))) rmSync(join(p.work, path));
   for (const [path, content] of plan.tests) writeText(join(p.work, path), content);
   commit(p.work, `acceptance tests (frozen) for ${plan.stories.length} stories`);
   ok(
@@ -468,4 +471,14 @@ async function scopeWithModel(
   } catch {
     return null;
   }
+}
+
+/** Acceptance test files in the work tree that the new plan does not have. */
+export function staleTests(work: string, keep: Set<string>): string[] {
+  const dir = join(work, 'tests/acceptance');
+  if (!existsSync(dir)) return [];
+  return (readdirSync(dir, { recursive: true, withFileTypes: true }) as import('node:fs').Dirent[])
+    .filter((d) => d.isFile())
+    .map((d) => relative(work, join(d.parentPath, d.name)).split('\\').join('/'))
+    .filter((f) => !keep.has(f));
 }
