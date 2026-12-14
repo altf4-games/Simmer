@@ -8,7 +8,8 @@
     "simmer": "./dist/simmer.mjs"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "engines": {
     "node": ">=22"
@@ -40,5 +41,9 @@
   "devDependencies": {
     "@simmer/actions": "workspace:*",
     "@simmer/core": "workspace:*"
+  },
+  "homepage": "https://simmer-cli.vercel.app",
+  "bugs": {
+    "url": "https://github.com/altf4-games/Simmer/issues"
   }
 }

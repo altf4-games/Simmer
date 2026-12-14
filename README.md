@@ -4,6 +4,8 @@ Stop babysitting rate limits. Give it a task tonight; wake up to green tests and
 
 Simmer is a command-line tool that builds small projects in your own GitHub repository while you sleep. It runs on free LLM tiers by default. When every free model you have a key for is out of quota, it records when the next one resets, exits, and starts again at that time. In the morning there is a draft pull request, a report of what passed and what did not, and a new estimate of how many nights are left.
 
+Website: [simmer-cli.vercel.app](https://simmer-cli.vercel.app) · npm: `simmer-cli`
+
 It is for side projects, portfolios and hackathon scaffolds: greenfield code with clear tests. It is not for production systems, and not for doing someone else's assignment.
 
 <p align="center"><img src="docs/screenshots/status.png" alt="The simmer dashboard: 4 of 9 stories passed, S05 being retried, S07 parked with a reason, quota bars per Groq model, an estimate of one night with medium confidence, and what needs you" width="760"></p>
