@@ -20,3 +20,13 @@ describe('docker sandbox user', () => {
     expect(args[args.indexOf('--network') + 1]).toBe('none');
   });
 });
+
+describe('the workspace mount', () => {
+  it('is absolute, so Docker mounts the folder and not a named volume (the workflow passes `work`)', () => {
+    const args = dockerArgs({ workspace: 'work', image: 'node:22-alpine', command: ['true'] });
+    const mounts = args.filter((_, i) => args[i - 1] === '-v');
+    expect(mounts.length).toBeGreaterThan(1);
+    for (const m of mounts) expect(m.startsWith('/')).toBe(true);
+    expect(mounts[0]).toBe(`${process.cwd()}/work:/work:rw`);
+  });
+});

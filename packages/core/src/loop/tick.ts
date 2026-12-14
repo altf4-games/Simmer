@@ -153,6 +153,14 @@ export function decideTick(input: TickInput): TickDecision {
         minStrength: step.minStrength,
         preferStrongest: step.preferStrongest,
         ...(step.rung === 'retry_same' && lastModel ? { sameAs: lastModel } : {}),
+        ...(step.rung !== 'retry_same'
+          ? {
+              avoid: story.attempts
+                .slice(story.retry_from)
+                .filter((a) => a.result !== 'error' && a.result !== 'pass')
+                .map((a) => a.model),
+            }
+          : {}),
         keysPresent: input.keysPresent,
       },
       now,

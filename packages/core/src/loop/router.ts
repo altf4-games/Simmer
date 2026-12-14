@@ -18,6 +18,8 @@ export interface RouteRequest {
   preferStrongest: boolean;
   /** Model used on the previous attempt; `retry_same` passes it to stay on the same model. */
   sameAs?: string;
+  /** Models that already failed this story: chosen only when nothing else can run. */
+  avoid?: string[];
   /** Provider ids that have a key available in this job. */
   keysPresent: string[];
 }
@@ -96,7 +98,11 @@ export function route(
   });
   const ok = cands.filter((c) => c.admission.ok);
   if (ok.length > 0) {
+    // A model that failed this story twice will likely fail it again the same way (seen live: three
+    // rungs, one model, one identical mistake). Anything untried goes first.
+    const tried = (c: Candidate) => (req.avoid?.includes(c.ref.key) ? 1 : 0);
     ok.sort((a, b) => {
+      if (tried(a) !== tried(b)) return tried(a) - tried(b);
       if (req.preferStrongest && a.ref.model.strength !== b.ref.model.strength)
         return b.ref.model.strength - a.ref.model.strength;
       const ra = a.rpdLeft ?? Number.MAX_SAFE_INTEGER;

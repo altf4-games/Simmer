@@ -222,6 +222,28 @@ describe('router', () => {
     );
     expect(d.kind === 'go' && d.ref.key).toBe('groq/openai/gpt-oss-120b');
   });
+
+  it('stronger rung picks a model that has not failed this story yet (the cookie S03 loop)', () => {
+    const tried = ['groq/openai/gpt-oss-120b'];
+    const d = route(
+      reg,
+      emptyLedger(),
+      config(),
+      { ...req, preferStrongest: true, avoid: tried },
+      T0,
+    );
+    expect(d.kind).toBe('go');
+    expect(d.kind === 'go' && d.ref.key).not.toBe('groq/openai/gpt-oss-120b');
+    // When the tried model is the only one strong enough, it is still used rather than nothing.
+    const only = route(
+      reg,
+      emptyLedger(),
+      config(),
+      { ...req, minStrength: 4, preferStrongest: true, avoid: tried },
+      T0,
+    );
+    expect(only.kind === 'go' && only.ref.key).toBe('groq/openai/gpt-oss-120b');
+  });
 });
 
 import { Config as ConfigSchema } from '../src/config.ts';

@@ -71,6 +71,18 @@ export function applyEdits(edits: Edit[], read: ReadFile, policy: PathPolicy = {
     if ('error' in r) errors.push(`FILE ${e.path}: ${r.error}`);
     else changes.set(e.path, r.text);
   }
+  // Every edit applied and nothing changed: the model's real change was somewhere Simmer could not
+  // read (seen live: a no-op SEARCH block followed by a unified diff). Testing unchanged code only
+  // tells the model "test failed", and it repeated the same answer on every rung.
+  if (
+    edits.length &&
+    !errors.length &&
+    !blockedPaths.length &&
+    [...changes].every(([p, v]) => v === (read(p) ?? null))
+  )
+    errors.push(
+      'the edits change nothing: every SEARCH text equals its REPLACE text. Put the whole change inside SEARCH/REPLACE blocks.',
+    );
   return { changes, errors, blockedPaths };
 }
 

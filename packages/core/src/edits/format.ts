@@ -83,6 +83,7 @@ export function parseEdits(text: string): ParseResult {
   const edits: Edit[] = [];
   const errors: string[] = [];
   let currentFile: string | null = null;
+  let diffSeen = false;
   let i = 0;
 
   const readUntil = (
@@ -199,6 +200,13 @@ export function parseEdits(text: string): ParseResult {
       }
       i = r.end + 1;
       continue;
+    }
+    // Prose between blocks is fine, but a diff there is a change Simmer would silently drop.
+    if (!diffSeen && /^(?:@@|diff --git |--- a\/|\+\+\+ b\/)/.test(line)) {
+      diffSeen = true;
+      errors.push(
+        `line ${i + 1}: this looks like a unified diff (@@, +/- lines); diffs are not applied. Write every change as FILE: + SEARCH/REPLACE blocks, or NEW FILE: with the whole file.`,
+      );
     }
     i++;
   }

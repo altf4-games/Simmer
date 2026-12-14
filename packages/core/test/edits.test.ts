@@ -173,3 +173,40 @@ describe('lenient parsing of common weak-model mixups (seen live on qwen3.8-27b)
     expect(r.edits[0]).toMatchObject({ content: 'title\n=======\nbody\n' });
   });
 });
+
+describe('the answer that sank S03 of a cookie clicker (a no-op block, then a unified diff)', () => {
+  const answer = `FILE: src/App.tsx
+<<<<<<< SEARCH
+import React, { useState } from 'react';
+=======
+import React, { useState } from 'react';
+>>>>>>> REPLACE
+@@
+ function App() {
+-  const [count, setCount] = useState(0);
++  const [count, setCount] = useState(0);
++  const [multiplier, setMultiplier] = useState(1);
+`;
+  const app = "import React, { useState } from 'react';\nexport default function App() {}\n";
+
+  it('is reported as a diff, not silently half-applied', () => {
+    const r = parseEdits(answer);
+    expect(r.errors.join('\n')).toMatch(/unified diff/);
+  });
+
+  it('a block that changes nothing is an error, so the model hears why', () => {
+    const r = parseEdits(answer.split('@@')[0]!);
+    expect(r.errors).toEqual([]);
+    const a = applyEdits(r.edits, (p) => (p === 'src/App.tsx' ? app : undefined));
+    expect(a.errors.join('\n')).toMatch(/change nothing/);
+  });
+
+  it('a missing file from a search-equals-replace block is still created', () => {
+    const r = parseEdits(
+      'FILE: src/new.ts\n<<<<<<< SEARCH\nexport const a = 1;\n>>>>>>> REPLACE\n',
+    );
+    const a = applyEdits(r.edits, () => undefined);
+    expect(a.errors).toEqual([]);
+    expect(a.changes.get('src/new.ts')).toBe('export const a = 1;\n');
+  });
+});

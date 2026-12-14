@@ -163,3 +163,7 @@ A cookie clicker passed all ten stories, game logic and a tested React UI, and s
 At the owner's request. `private_code: true` left OpenRouter's free models unused, which on a free-only setup is most of the spare quota. The router rule is unchanged; only the default flipped, and `init` warns about it every time and says how to turn it on.
 
 The local worktrees moved from the hidden `.simmer/` to `simmer-build/` (still gitignored), because people could not find their code in a dot folder. An existing `.simmer/` is moved on the first run, and `git worktree repair` relinks the worktrees; it is left alone while a build is running from it.
+
+## 2026-12-14: the Docker sandbox always mounts an absolute path
+
+The first real Actions run in a fresh repo failed every test: the workflow passes `--work work`, and Docker reads a relative `-v work:/work` as a named volume, not a folder. The `node_modules` mount errored out; without it the tests would have run on an empty volume. `dockerArgs` now resolves the workspace first. Local runs use the namespace sandbox, which is why only Actions hit this.

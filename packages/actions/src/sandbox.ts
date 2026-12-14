@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
-import { dirname, join, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { BRAND } from '@simmer/core';
 
 /**
@@ -41,7 +41,10 @@ export function containerUser(
   return host.uid === 0 ? '1000:1000' : `${host.uid}:${host.gid}`;
 }
 
-export function dockerArgs(s: SandboxSpec): string[] {
+export function dockerArgs(spec: SandboxSpec): string[] {
+  // Docker reads a relative `-v work:/work` as a named volume, not a folder: the tests would run
+  // on an empty volume (seen live on Actions, where the workflow passes `--work work`).
+  const s = { ...spec, workspace: resolve(spec.workspace) };
   return [
     'run',
     '--rm',
