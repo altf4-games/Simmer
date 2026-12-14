@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { redactKeys, SHIPPED_REGISTRY, type Story } from '@simmer/core';
 import { artifactPath, Decision, PrepareOut, type TestOut } from '../artifacts.ts';
@@ -21,6 +21,42 @@ export interface TestInput {
 }
 
 const RESULTS = '.simmer-test-results.json';
+const HARNESS = '.simmer-vitest.config.mts';
+const PROJECT_CONFIGS = [
+  'vitest.config.ts',
+  'vitest.config.mts',
+  'vitest.config.js',
+  'vitest.config.mjs',
+  'vite.config.ts',
+  'vite.config.mts',
+  'vite.config.js',
+  'vite.config.mjs',
+];
+
+/**
+ * A project's own vitest config can narrow `test.include` so the acceptance tests are never found
+ * (seen live: a planner test demanded `include: ['src/**\/*.test.ts']`, and the run then reported
+ * "No test files found"). When the project has a config, run with a harness config that keeps
+ * everything it sets and adds the acceptance tests back. Vite bundles config files, so importing
+ * the project's TypeScript config works. Returns the harness file name, or null for no config.
+ */
+export function harnessConfig(workDir: string): string | null {
+  const base = PROJECT_CONFIGS.find((f) => existsSync(join(workDir, f)));
+  if (!base) return null;
+  writeFileSync(
+    join(workDir, HARNESS),
+    `// Written by the test harness for this run only.
+import { mergeConfig } from 'vitest/config';
+import project from './${base}';
+
+const resolved = typeof project === 'function' ? await project({ command: 'serve', mode: 'test' }) : project;
+export default mergeConfig(resolved ?? {}, {
+  test: { include: ['tests/acceptance/**/*.{test,spec}.?(c|m)[jt]s?(x)'] },
+});
+`,
+  );
+  return HARNESS;
+}
 
 export function testFilesFor(stories: Story[], storyId: string): string[] {
   const s = stories.find((x) => x.id === storyId);
@@ -117,6 +153,7 @@ export function runTest(input: TestInput): TestOut {
   const resultsPath = join(input.workDir, RESULTS);
   if (existsSync(resultsPath)) rmSync(resultsPath);
   const started = Date.now();
+  const harness = harnessConfig(input.workDir);
   const run = (which: string[]) => {
     if (existsSync(resultsPath)) rmSync(resultsPath);
     const r = runSandboxed(
@@ -129,6 +166,7 @@ export function runTest(input: TestInput): TestOut {
           'run',
           '--reporter=json',
           `--outputFile=${RESULTS}`,
+          ...(harness ? [`--config=${harness}`] : []),
           ...which,
         ],
       },

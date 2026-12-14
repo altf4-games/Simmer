@@ -147,6 +147,22 @@ export async function runPrepare(input: PrepareInput): Promise<PrepareOut> {
       });
     }
   }
+  // The frozen tests run with vitest. Without it the run fails with a module-not-found trace that
+  // tells the model nothing (seen live: gpt-oss wrote a package.json with no devDependencies).
+  if (!input.skipInstall && !existsSync(join(input.workDir, 'node_modules/vitest/vitest.mjs'))) {
+    return done({
+      verdict: 'malformed',
+      problems: [
+        existsSync(join(input.workDir, 'package.json'))
+          ? 'vitest is not installed: package.json must list "vitest" in devDependencies, because the acceptance tests run with it'
+          : 'there is no package.json: create one that lists "vitest" in devDependencies, because the acceptance tests run with it',
+      ],
+      changed,
+      deleted,
+      dependencies: deps,
+      install,
+    });
+  }
   // Tests run with node_modules read-only; give tools their cache folders, mounted writable.
   if (existsSync(join(input.workDir, 'node_modules')))
     for (const d of CACHE_DIRS) mkdirSync(join(input.workDir, d), { recursive: true });

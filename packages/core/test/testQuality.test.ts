@@ -200,3 +200,55 @@ it('builds', () => {
     expect(bad.changes.size).toBe(0);
   });
 });
+
+describe('fs/promises used synchronously', () => {
+  it('is flagged, because the test can never pass', () => {
+    const src = `import fs from 'fs/promises';
+import { it, expect } from 'vitest';
+it('reads', () => {
+  expect(JSON.parse(fs.readFileSync('package.json', 'utf8')).bin).toBeTruthy();
+});`;
+    expect(lintAcceptanceTest('tests/acceptance/s01.test.ts', src).problems.join(' ')).toMatch(
+      /fs\/promises/,
+    );
+    const fine = src.replace("from 'fs/promises'", "from 'node:fs'");
+    expect(lintAcceptanceTest('tests/acceptance/s01.test.ts', fine).problems.join(' ')).not.toMatch(
+      /fs\/promises/,
+    );
+  });
+});
+
+import { parseEdits } from '../src/edits/format.ts';
+
+describe('a SEARCH block with no separator', () => {
+  const text = `FILE: vitest.config.ts
+<<<<<<< SEARCH
+export default {};
+>>>>>>> REPLACE
+`;
+  it('creates the file when it does not exist yet', () => {
+    const p = parseEdits(text);
+    expect(p.errors).toEqual([]);
+    const r = applyEdits(p.edits, () => undefined);
+    expect(r.changes.get('vitest.config.ts')).toBe('export default {};\n');
+  });
+
+  it('changes nothing in an existing file it does not match', () => {
+    const r = applyEdits(parseEdits(text).edits, () => 'other\n');
+    expect(r.errors.length).toBe(1);
+    expect(r.changes.size).toBe(0);
+  });
+
+  it('does not borrow the separator of a later block', () => {
+    const two = `${text}FILE: a.ts
+<<<<<<< SEARCH
+old
+=======
+new
+>>>>>>> REPLACE
+`;
+    const p = parseEdits(two);
+    expect(p.errors).toEqual([]);
+    expect(p.edits.map((e) => e.path)).toEqual(['vitest.config.ts', 'a.ts']);
+  });
+});

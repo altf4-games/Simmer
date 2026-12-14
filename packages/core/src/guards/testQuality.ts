@@ -31,6 +31,14 @@ const RUNS_TESTS =
 const RUNS_TOOLS =
   /\b(?:exec|execSync|execFile|execFileSync|spawn|spawnSync|execa)\s*\(\s*[`'"](?:npx|pnpm\s+(?:exec|dlx)|yarn\s+dlx|bunx|npm\s+(?:run\s+)?(?:build|dev|start)|vite|tsc|webpack|next|astro)\b/;
 
+/** `import fs from 'fs/promises'` then `fs.readFileSync(...)`: a TypeError in every run. */
+function syncOnPromises(src: string): boolean {
+  const names = [
+    ...src.matchAll(/import\s+(?:\*\s+as\s+)?(\w+)\s+from\s+['"](?:node:)?fs\/promises['"]/g),
+  ].map((m) => m[1]);
+  return names.some((n) => new RegExp(`\\b${n}\\.\\w+Sync\\s*\\(`).test(src));
+}
+
 export function lintAcceptanceTest(
   path: string,
   source: string,
@@ -61,6 +69,14 @@ export function lintAcceptanceTest(
   if (RUNS_TESTS.test(src))
     problems.push(
       `${name} runs the test runner itself (npm test, vitest, ...); that starts this test again without end. Check the config files instead`,
+    );
+  else if (/\b(?:vitest|vite|jest)\.config\b/.test(src))
+    problems.push(
+      `${name} checks the test runner's own config file; how tests run is the harness's job, and such checks push the project into configs that hide the acceptance tests. Test the behaviour instead`,
+    );
+  else if (syncOnPromises(src))
+    problems.push(
+      `${name} imports fs/promises but calls a synchronous function (readFileSync, existsSync, ...) on it; those only exist on node:fs, so the test can never pass`,
     );
   else if (RUNS_TOOLS.test(src))
     problems.push(

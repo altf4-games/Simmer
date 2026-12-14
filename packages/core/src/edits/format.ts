@@ -164,10 +164,23 @@ export function parseEdits(text: string): ParseResult {
       continue;
     }
     if (line.trimEnd() === '<<<<<<< SEARCH') {
-      const s = readUntil(['======='], i + 1);
+      const s = readUntil(['=======', '>>>>>>> REPLACE'], i + 1);
       if (!s.hit) {
         errors.push(`line ${i + 1}: SEARCH block has no ======= separator`);
         break;
+      }
+      // No separator before the closing marker: weak models do this for a new file, putting the
+      // whole file in the block (seen live, qwen in an empty repo). Read it as "the file should be
+      // this": the applier creates a missing file from it, and on an existing file the search must
+      // still match exactly, so nothing is changed by guesswork.
+      if (s.hit === '>>>>>>> REPLACE') {
+        if (!currentFile) errors.push(`line ${i + 1}: SEARCH block without a preceding FILE: line`);
+        else {
+          const body = s.body.join('\n');
+          edits.push({ kind: 'replace', path: currentFile, search: body, replace: body });
+        }
+        i = s.end + 1;
+        continue;
       }
       const r = readUntil(['>>>>>>> REPLACE'], s.end + 1);
       if (!r.hit) {
