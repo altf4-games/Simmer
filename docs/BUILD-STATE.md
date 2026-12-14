@@ -74,7 +74,7 @@ In rough order:
 
 1. ~~Fix GitHub Actions billing~~ **Done 2026-12-14**: the repo is public, so hosted Linux runners are free. `phase0-docker` and `phase0-chain` both passed on the first try; results in `docs/verified-facts.md`.
 2. ~~Re-enable CI on push~~ **Done 2026-12-14.**
-3. **Publish the CLI to npm** before any repo can run a tick: generated workflows call `npx simmer-cli@0.1.0`. From `packages/cli`: `pnpm publish --access public`. Check the name first: `simmer-cli` was free on 2026-12-13.
+3. ~~Publish the CLI to npm~~ **Done 2026-12-14**: `simmer-cli@0.1.0` (https://www.npmjs.com/package/simmer-cli); `npx simmer-cli` works from a clean folder. The account uses security-key 2FA, so publish from a real terminal with `npm publish --auth-type=web` and open the link it prints. npm also left a placeholder version `0.0.0-stage` from its staging step; it is harmless, since `latest` points at 0.1.0.
 4. ~~Deploy the landing site~~ **Done 2026-12-14**: https://simmer-cli.vercel.app (also simmer-sable.vercel.app). Vercel project `simmer`, connected to this repo with root directory `site`: every push to `main` deploys production, other branches get previews. simmer-app.com and simmer-app.vercel.app are taken; simmer-app.dev was free.
 5. ~~Deploy the relay~~ **Skipped for now** (decided 2026-12-14): Discord notifications are enough. Set `SIMMER_DISCORD_WEBHOOK` as a repo secret.
 6. **Run the bake-off** on a machine with Docker: `bench/README.md`.
