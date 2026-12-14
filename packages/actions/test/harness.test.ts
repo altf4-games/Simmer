@@ -45,3 +45,27 @@ describe('the test harness config', () => {
     expect(r.status).toBe(0);
   }, 60_000);
 });
+
+import { parseVitestJson } from '../src/stages/test.ts';
+
+describe('a test file that fails to load', () => {
+  it('is reported with vitest message, not as "no output"', () => {
+    const json = JSON.stringify({
+      success: false,
+      testResults: [
+        {
+          name: '/w/tests/acceptance/s07.ui-render.test.ts',
+          status: 'failed',
+          message: 'Transform failed with 1 error:\n[PARSE_ERROR] Expected `>` but found `/`',
+          assertionResults: [],
+        },
+      ],
+    });
+    const r = parseVitestJson(json)!;
+    expect(r.passed).toBe(false);
+    expect(r.failed).toEqual([
+      'tests/acceptance/s07.ui-render.test.ts > (the file failed to load)',
+    ]);
+    expect(r.messages[0]).toMatch(/PARSE_ERROR/);
+  });
+});

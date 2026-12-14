@@ -89,6 +89,8 @@ interface VitestJson {
   success?: boolean;
   testResults?: {
     name?: string;
+    status?: string;
+    message?: string;
     assertionResults?: {
       fullName?: string;
       title?: string;
@@ -106,6 +108,14 @@ export function parseVitestJson(
     const failed: string[] = [];
     const messages: string[] = [];
     for (const f of j.testResults ?? []) {
+      // A file that fails to load (a syntax error, a missing module) has no assertions, only a
+      // message. Without this the model was told "no output" and could not fix it (seen live: JSX
+      // in a .test.ts file, three attempts).
+      const name = (f.name ?? '').replace(/^.*?(tests\/)/, '$1');
+      if (f.status === 'failed' && !(f.assertionResults ?? []).some((a) => a.status === 'failed')) {
+        failed.push(`${name} > (the file failed to load)`);
+        messages.push((f.message ?? 'no message').split('\n').slice(0, 12).join('\n'));
+      }
       for (const a of f.assertionResults ?? []) {
         if (a.status === 'failed') {
           failed.push(

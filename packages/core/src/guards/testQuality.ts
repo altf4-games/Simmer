@@ -88,6 +88,36 @@ export function addVitestImports(source: string): string {
   return `import { ${missing.join(', ')} } from 'vitest';\n${source}`;
 }
 
+const JEST_DOM_MATCHERS =
+  /\.(?:toBeInTheDocument|toHaveTextContent|toBeVisible|toHaveAttribute|toBeDisabled|toBeEnabled|toHaveClass|toHaveValue|toHaveStyle|toBeChecked|toHaveFocus)\s*\(/;
+
+/**
+ * Make a planner-written UI test loadable: JSX needs a .tsx file, DOM tests need the jsdom
+ * environment, and jest-dom matchers need their import. Seen live: a React test in a .test.ts
+ * file failed to parse on every attempt, so no model could ever pass it. Each fix is mechanical,
+ * so it is made here; the implementer still has to add the packages to devDependencies.
+ */
+export function fixUiTest(path: string, source: string): { path: string; source: string } {
+  const src = strip(source);
+  let out = source;
+  let file = path;
+  if (/\.(?:test|spec)\.ts$/.test(file) && /<[A-Z][\w.]*[\s/>]|<>|<\/[A-Za-z]/.test(src))
+    file = file.replace(/\.ts$/, '.tsx');
+  // `window` alone is not enough: tests often stub it themselves and run in node (seen live:
+  // a localStorage test that defines its own window passed in node and would break under jsdom).
+  const dom =
+    /from\s+['"]@testing-library\//.test(src) ||
+    (/\bdocument\.\w/.test(src) && !/\.document\s*=/.test(src));
+  if (dom && !/@vitest-environment/.test(source)) out = `// @vitest-environment jsdom\n${out}`;
+  if (JEST_DOM_MATCHERS.test(src) && !/['"]@testing-library\/jest-dom/.test(src)) {
+    const lines = out.split('\n');
+    const at = lines[0]?.startsWith('// @vitest-environment') ? 1 : 0;
+    lines.splice(at, 0, "import '@testing-library/jest-dom/vitest';");
+    out = lines.join('\n');
+  }
+  return { path: file, source: out };
+}
+
 export function lintAcceptanceTest(
   path: string,
   source: string,

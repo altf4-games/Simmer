@@ -287,3 +287,54 @@ it('a', () => expect(/x/.test('x')).toBe(true));
     );
   });
 });
+
+import { fixUiTest } from '../src/guards/testQuality.ts';
+
+describe('UI tests the planner wrote in a form that cannot load', () => {
+  // Built in pieces: vitest reads an environment comment anywhere in a test file, strings included.
+  const ENV = '// @vitest-' + 'environment';
+  const s07 = `import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { App } from '../../src/App';
+
+describe('UI', () => {
+  it('shows the count', () => {
+    render(<App />);
+    expect(screen.getByText(/cookies: 0/i)).toBeInTheDocument();
+  });
+});
+`;
+
+  it('moves JSX to .tsx, adds jsdom and the jest-dom matchers (the live S07 test)', () => {
+    const f = fixUiTest('tests/acceptance/s07.ui-render.test.ts', s07);
+    expect(f.path).toBe('tests/acceptance/s07.ui-render.test.tsx');
+    const lines = f.source.split('\n');
+    expect(lines[0]).toBe(`${ENV} jsdom`);
+    expect(lines[1]).toBe("import '@testing-library/jest-dom/vitest';");
+  });
+
+  it('leaves a plain logic test alone', () => {
+    const src = "import { it, expect } from 'vitest';\nit('a', () => expect(1 < 2).toBe(true));\n";
+    expect(fixUiTest('tests/acceptance/a.test.ts', src)).toEqual({
+      path: 'tests/acceptance/a.test.ts',
+      source: src,
+    });
+  });
+
+  it('keeps an environment the test already chose', () => {
+    const src = `${ENV} happy-dom\n${s07}`;
+    expect(fixUiTest('tests/acceptance/a.test.tsx', src).source.split('\n')[0]).toBe(
+      `${ENV} happy-dom`,
+    );
+  });
+});
+
+describe('a test that stubs window itself', () => {
+  it('stays in node', () => {
+    const src = `import { it, expect } from 'vitest';
+(global as any).window = { localStorage: {} };
+it('a', () => expect(window.localStorage).toBeTruthy());
+`;
+    expect(fixUiTest('tests/acceptance/s06.test.ts', src).source).toBe(src);
+  });
+});
