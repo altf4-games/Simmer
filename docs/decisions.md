@@ -120,3 +120,11 @@ the namespace backend.
 ## 2026-12-13: park on a suspect test instead of splitting
 
 In the first real local run, S03's frozen test passed a full temp path and expected only the file name; the models printed the path as given (as `wc` does) and every rung failed. Splitting would not have helped. When two different models fail the same single test with the same normalised assertion (temp paths and stack frames removed), the ladder now parks with "the test may be wrong" and `simmer story` explains how to fix it by hand. Crashes and import errors are excluded: those point at the code. A one-model repeat is not enough.
+
+## 2026-12-14: targeted plan repair
+
+A plan whose only problems are in individual test files (blocked content, a test that cannot fail) now gets just those files rewritten, one small call per file with 2,500 output tokens. The full repair round resends the whole answer plus room for a new one, which cannot fit Groq's free 8K tokens-per-minute limit, so in a live plan it never ran. Plan-wide problems (bad JSON, a dependency cycle) still use the full repair when it fits.
+
+## 2026-12-14: gpt-oss quirks handled in code, not only in prompts
+
+Live ticks showed gpt-oss answering in OpenAI's `apply_patch` format, sometimes as a tool call that Groq returns as HTTP 400 `tool_use_failed`, and spending a whole small output budget on reasoning. The edit parser accepts the apply_patch format under the same path rules; the proxy recovers a patch from a tool call; the registry sets `reasoning_effort: low` through an allowlisted `request_params` field (a user registry cannot add tools or change the model through it).
