@@ -6,3 +6,4 @@ export * from './planner.ts';
 export * from './repoMap.ts';
 export * from './suspect.ts';
 export * from './scoping.ts';
+export * from './runnable.ts';

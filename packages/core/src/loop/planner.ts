@@ -3,6 +3,7 @@ import { checkPath } from '../edits/paths.ts';
 import type { ScopeTable } from '../guards/scoping.ts';
 import { scanContent } from '../guards/patchContent.ts';
 import { addVitestImports, fixUiTest, lintAcceptanceTest } from '../guards/testQuality.ts';
+import { addRunnableStory } from './runnable.ts';
 import type { ChatMessage } from '../providers/types.ts';
 import { Story, findCycle } from '../stories.ts';
 import { z } from 'zod';
@@ -163,6 +164,7 @@ export function parsePlan(text: string, maxStories = 25): ParsedPlan {
       return fixed.path;
     });
   }
+  addRunnableStory(stories, tests);
   const ids = new Set(stories.map((s) => s.id));
   for (const s of stories) {
     for (const d of s.depends_on) if (!ids.has(d)) problems.push(`${s.id} depends on unknown ${d}`);

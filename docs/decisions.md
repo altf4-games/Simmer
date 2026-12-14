@@ -153,3 +153,7 @@ A live build of a CSV tool parked its skeleton story three times. The planner's 
 ## 2026-12-14: landing page gets a navbar, a hero and a footer
 
 The one-page night timeline stays, but it no longer opens the page. A sticky navbar, a hero with the install command and a real screenshot of the app, a five-step "how it works", the two ways to run it, safety cards, a FAQ and a footer with docs links come around it. Screenshots shown on the site are copies of `docs/screenshots/` in `site/public/shots/`, so the page has no external requests (the CSP allows only `'self'`).
+
+## 2026-12-14: a UI plan always ends with "Open it in a browser"
+
+A cookie clicker passed all ten stories, game logic and a tested React UI, and still had no `index.html` and no `npm run dev`: the planner never wrote that story. When a plan has a UI (a `.tsx` test, or tests that import React or Testing Library) and no test looks at `index.html`, Simmer appends one more story that depends on the UI stories. Its test is written by Simmer, not the planner, and only reads files: a `dev` script that runs Vite, the React plugin, an `index.html` with a root element and a module script, and an entry that calls `createRoot`. On the live repo the story passed on the second attempt, and the result built in the sandbox and ran in a browser.
