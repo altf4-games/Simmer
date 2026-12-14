@@ -1,8 +1,8 @@
 # Build state
 
-The first unattended build of 2026-12-13 finished; a second pass (improvement night) is running.
+The first unattended build of 2026-12-13 finished, and so did the second pass (improvement night, ending 2026-12-14).
 
-STATUS: IN PROGRESS
+STATUS: DONE
 
 ## Improvement night plan (user asked for 2-4+ more hours; do not touch GitHub CI)
 
@@ -17,7 +17,7 @@ STATUS: IN PROGRESS
       and an honest account of the first real night
 - [x] Suspect-test parking, regression feedback, in-night reset hint, live `run --local` view
 - [x] Registry: Cerebras trial needs a card; Cloudflare's strong coding models are paid-only (sourced)
-- [x] `./scripts/check.sh` green after every commit (386 tests)
+- [x] `./scripts/check.sh` green at the end (392 tests, pins OK, key scan clean)
 
 ## Morning summary (improvement night)
 
@@ -50,7 +50,7 @@ The research report is at `reports/Simmer CLI UX and features.md` (local only, g
 
 ## Built and tested
 
-All of this passes `./scripts/check.sh` (lint, typecheck, 386 tests, action pins, key scan).
+All of this passes `./scripts/check.sh` (lint, typecheck, 392 tests, action pins, key scan).
 
 | Phase                | State                                                                                                                                                                                                                                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
