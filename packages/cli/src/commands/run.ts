@@ -104,6 +104,7 @@ export async function runLocal(opts: LocalRunOptions): Promise<void> {
   const tz = loadWorkspace(root, p.state, SHIPPED_REGISTRY).config.schedule.timezone;
   const view: RunView = opts.events ? new EventView() : new TickView(theme(), tz);
   if (!opts.events) restoreCursorOnExit();
+  rmSync(stopFile(root), { force: true });
   try {
     await loop(opts, root, p, view, tz);
   } finally {
@@ -120,6 +121,13 @@ async function loop(
 ): Promise<void> {
   let ticks = 0;
   for (;;) {
+    // Asked to stop (Esc or /stop in the app, possibly closed since): end between steps.
+    if (existsSync(stopFile(root))) {
+      rmSync(stopFile(root), { force: true });
+      view.close();
+      info('stopped, as asked. Start again with /run, or `simmer run --local`.');
+      return;
+    }
     if (opts.maxTicks !== undefined && ticks >= opts.maxTicks) {
       view.close();
       info(`stopping after ${ticks} tick(s) (--max-ticks)`);
@@ -236,4 +244,14 @@ export function stopMessage(reason: string): string {
   if (/awaiting approval/.test(r))
     return `the plan is not approved yet. Review it, then run \`${BRAND.bin} start --no-dispatch\` and run again.`;
   return `stopped: ${r}`;
+}
+
+/** Files a local build shares with the app: its output, its process id, and a stop request. */
+export function runFiles(root: string): { log: string; pid: string; stop: string } {
+  const base = join(root, `.${BRAND.bin}`);
+  return { log: join(base, 'run.log'), pid: join(base, 'run.pid'), stop: join(base, 'run.stop') };
+}
+
+export function stopFile(root: string): string {
+  return runFiles(root).stop;
 }

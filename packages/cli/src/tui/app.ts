@@ -6,13 +6,24 @@
  * screen stays responsive while tests run and the app can never drift from the commands.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { emitKeypressEvents } from 'node:readline';
 import { PassThrough } from 'node:stream';
 import { BRAND } from '@simmer/core';
 import { model } from '../commands/dash.ts';
 import { openWorkspace, providerKeys } from '../commands/control.ts';
-import { parseEvent, type RunEvent } from '../commands/run.ts';
+import { parseEvent, runFiles, type RunEvent } from '../commands/run.ts';
+import { repoRoot } from '../repo.ts';
 import { stage } from '../commands/welcome.ts';
 import { VERSION } from '../version.ts';
 import { clock, duration, glyph, SIMMER_VERBS, spinnerFrame } from './components.ts';
@@ -36,6 +47,34 @@ type Activity =
       tick: number;
     }
   | { kind: 'wait'; until: number; reason: string };
+
+/**
+ * A build running in the background: its own process group, writing to a log file the app tails.
+ * Leaving the app leaves it running; opening the app again picks it up from the same files.
+ */
+interface Build {
+  pid: number;
+  files: ReturnType<typeof runFiles>;
+  pos: number;
+  rest: string;
+  stopping: boolean;
+  ours: ChildProcess | null;
+}
+
+/** Is this process alive (and, on Linux, still a Simmer run)? */
+export function buildAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+  try {
+    const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8');
+    return cmd.includes('run') && cmd.includes('--events');
+  } catch {
+    return true;
+  }
+}
 
 interface Job {
   label: string;
@@ -63,7 +102,8 @@ export class App {
   private menuAt = 0;
   private frame = 0;
   private job: Job | null = null;
-  private build: ChildProcess | null = null;
+  private build: Build | null = null;
+  private buildTimer: NodeJS.Timeout | null = null;
   private activity: Activity | null = null;
   private stopAfterStep = false;
   private quitArmedAt = 0;
@@ -93,6 +133,7 @@ export class App {
     this.print(this.header());
     if (this.dash && this.dash.stories.length)
       this.print(renderDashboard(this.t, { ...this.dash, interactive: false }, this.w()).slice(4));
+    this.reattach();
     const stdin = process.stdin;
     stdin.setRawMode(true);
     stdin.resume();
@@ -226,8 +267,16 @@ export class App {
       });
     }
     const hints = this.quitArmedAt
-      ? t.fail('press Ctrl-C again to quit')
-      : t.muted(this.build ? 'Esc stops the build' : '/ for commands · Ctrl-C quits');
+      ? t.fail(
+          this.build
+            ? 'Ctrl-C again to leave (the build keeps going)'
+            : 'press Ctrl-C again to quit',
+        )
+      : t.muted(
+          this.build
+            ? 'Esc stops the build · Ctrl-C leaves it running'
+            : '/ for commands · Ctrl-C quits',
+        );
     const left = this.scroll
       ? t.info(
           `↑ scrolled up ${this.scroll} line${this.scroll === 1 ? '' : 's'} · PgDn or Esc to return`,
@@ -389,8 +438,6 @@ export class App {
     } else if (this.job) {
       this.job.child.kill('SIGINT');
       this.print([`  ${this.t.muted('cancelled')}`]);
-    } else if (this.build) {
-      this.stopBuild(true);
     } else if (this.quitArmedAt) {
       return void this.quit();
     } else this.quitArmedAt = Date.now();
@@ -564,31 +611,137 @@ export class App {
       return this.print([
         `  ${t.fail('nothing to build yet.')} ${s === 'no_init' ? 'Type /init first.' : 'Describe what to build first.'}`,
       ]);
-    const child = this.spawnCli(['run', '--local', '--events']);
-    this.build = child;
-    this.activity = { kind: 'starting' };
-    this.stopAfterStep = false;
-    this.pipe(child, (l) => this.onBuildLine(l));
-    child.on('close', (code, signal) => {
-      this.build = null;
-      this.activity = null;
-      this.stopAfterStep = false;
-      if (signal) this.print([`  ${glyph(t, 'block')} build stopped`]);
-      else if (code) this.print([`  ${glyph(t, 'fail')} the build exited with code ${code}`]);
-      this.refresh();
-      this.draw();
+    let files: ReturnType<typeof runFiles>;
+    try {
+      files = runFiles(repoRoot(this.cwd));
+    } catch {
+      return this.print([`  ${t.fail('not a git repo.')}`]);
+    }
+    writeFileSync(files.log, '');
+    rmSync(files.stop, { force: true });
+    const fd = openSync(files.log, 'a');
+    const entry = process.argv[1] ?? '';
+    const child = spawn(
+      process.execPath,
+      [...process.execArgv, entry, 'run', '--local', '--events'],
+      {
+        cwd: this.cwd,
+        env: {
+          ...process.env,
+          FORCE_COLOR: String(this.t.level),
+          COLUMNS: String(this.w()),
+          [`${BRAND.envPrefix}APP`]: '1',
+        },
+        stdio: ['ignore', fd, fd],
+        // Its own process group: it outlives the app, and a stop reaches its test processes too.
+        detached: true,
+      },
+    );
+    closeSync(fd);
+    child.unref();
+    if (!child.pid) return this.print([`  ${glyph(t, 'fail')} could not start the build`]);
+    writeFileSync(files.pid, String(child.pid));
+    this.attach({ pid: child.pid, files, pos: 0, rest: '', stopping: false, ours: child });
+  }
+
+  /** A build left running by an earlier session: show what it did, then follow it. */
+  private reattach(): void {
+    let files: ReturnType<typeof runFiles>;
+    try {
+      files = runFiles(repoRoot(this.cwd));
+    } catch {
+      return;
+    }
+    if (!existsSync(files.pid)) return;
+    const pid = Number(readFileSync(files.pid, 'utf8').trim());
+    if (!pid || !buildAlive(pid)) {
+      rmSync(files.pid, { force: true });
+      return;
+    }
+    const size = existsSync(files.log) ? statSync(files.log).size : 0;
+    this.print([
+      '',
+      `  ${this.t.info('A build is running in the background.')} ${this.t.muted('Here is what it has done so far:')}`,
+    ]);
+    this.attach({
+      pid,
+      files,
+      pos: Math.max(0, size - 256 * 1024),
+      rest: '',
+      stopping: existsSync(files.stop),
+      ours: null,
     });
   }
 
+  private attach(b: Build): void {
+    this.build = b;
+    this.activity = { kind: 'starting' };
+    this.stopAfterStep = b.stopping;
+    this.pollBuild();
+    this.buildTimer = setInterval(() => this.pollBuild(), 250);
+  }
+
+  /** Read what the build wrote since last time; notice when it has ended. */
+  private pollBuild(): void {
+    const b = this.build;
+    if (!b) return;
+    const alive = buildAlive(b.pid);
+    try {
+      const size = statSync(b.files.log).size;
+      if (size > b.pos) {
+        const fd = openSync(b.files.log, 'r');
+        const buf = Buffer.alloc(size - b.pos);
+        readSync(fd, buf, 0, buf.length, b.pos);
+        closeSync(fd);
+        b.pos = size;
+        const parts = (b.rest + buf.toString('utf8')).split('\n');
+        b.rest = parts.pop() ?? '';
+        for (const l of parts) this.onBuildLine(l.replace(/\r$/, ''));
+      }
+    } catch {
+      // The log was removed: nothing more to read.
+    }
+    if (alive) return;
+    if (b.rest) this.onBuildLine(b.rest);
+    if (this.buildTimer) clearInterval(this.buildTimer);
+    this.buildTimer = null;
+    rmSync(b.files.pid, { force: true });
+    rmSync(b.files.stop, { force: true });
+    this.build = null;
+    this.activity = null;
+    this.stopAfterStep = false;
+    this.print([`  ${glyph(this.t, 'block')} the build has ended`]);
+    this.refresh();
+    this.draw();
+  }
+
   private stopBuild(now: boolean): void {
-    if (!this.build) return;
+    const b = this.build;
+    if (!b) return;
     // Waiting for quota or starting: nothing to lose, stop at once.
     if (now || this.activity?.kind !== 'attempt') {
-      this.build.kill('SIGINT');
+      this.killBuild();
       return;
     }
+    // Otherwise ask it to stop between steps. The request is a file, so it holds even if the app
+    // is closed before the step ends.
+    writeFileSync(b.files.stop, String(Date.now()));
     this.stopAfterStep = true;
-    this.flash = this.t.fail('stopping after this step (Ctrl-C to stop now)');
+    this.flash = this.t.fail('stopping after this step');
+  }
+
+  private killBuild(): void {
+    const b = this.build;
+    if (!b) return;
+    try {
+      process.kill(-b.pid, 'SIGINT');
+    } catch {
+      try {
+        process.kill(b.pid, 'SIGINT');
+      } catch {
+        // Already gone.
+      }
+    }
   }
 
   private onBuildLine(l: string): void {
@@ -632,15 +785,11 @@ export class App {
           `  ${glyph(t, st)} ${t.muted(clock(e.startedAt, this.tz))}  ${e.summary}${tail ? t.muted(`  ${tail}`) : ''}`,
         ]);
         this.refresh();
-        if (this.stopAfterStep) {
-          this.flash = '';
-          this.build?.kill('SIGINT');
-        }
         break;
       }
       case 'wait':
         this.activity = { kind: 'wait', until: e.until, reason: e.reason };
-        if (this.stopAfterStep) this.build?.kill('SIGINT');
+        if (this.stopAfterStep) this.killBuild();
         break;
       case 'waited':
         this.activity = { kind: 'starting' };
@@ -662,15 +811,17 @@ export class App {
     process.off('exit', this.restore);
     if (process.stdin.isTTY) process.stdin.setRawMode(false);
     process.stdin.pause();
-    const kids = [this.job?.child, this.build].filter((c): c is ChildProcess => !!c);
-    for (const c of kids) c.kill('SIGINT');
-    await Promise.all(
-      kids.map(
-        (c) => new Promise<void>((r) => (c.exitCode !== null ? r() : c.once('close', () => r()))),
-      ),
-    );
+    if (this.buildTimer) clearInterval(this.buildTimer);
+    const job = this.job?.child;
+    if (job) {
+      job.kill('SIGINT');
+      await new Promise<void>((r) => (job.exitCode !== null ? r() : job.once('close', () => r())));
+    }
+    const t = this.t;
     this.out.write(
-      `${this.t.muted(`  ${BRAND.bin} keeps nothing running. Pick up again with \`${BRAND.bin}\`.`)}\n`,
+      this.build
+        ? `  ${t.info('The build keeps running in the background.')} ${t.muted(`Run \`${BRAND.bin}\` here again to watch it or stop it.`)}\n`
+        : `${t.muted(`  Nothing is left running. Pick up again with \`${BRAND.bin}\`.`)}\n`,
     );
     this.resolveDone?.();
   }
