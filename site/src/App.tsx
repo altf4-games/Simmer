@@ -200,6 +200,14 @@ npx simmer-cli start`}
             the same night.
           </p>
 
+          <p>
+            Simmer now looks for that pattern. On the next try the planner wrote a test that
+            expected 27 characters for <code>'hello world\nthis is a test'</code>, which has 26. Two
+            models both returned 26. After three attempts the story was parked with the failing line
+            and the words &ldquo;the test may be wrong&rdquo;, instead of being split into smaller
+            stories that would have failed the same way.
+          </p>
+
           <h2>What it will not do</h2>
           <p>
             It will not spend money unless you set a policy that allows it and a hard cap; the cap

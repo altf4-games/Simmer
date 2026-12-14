@@ -39,6 +39,12 @@ What changed, in the order you will notice it:
 5. **Tests run without Docker** on Linux in an unprivileged namespace sandbox (no network, no
    secrets, read-only system). Docker is still preferred when present.
 
+6. **A runaway test is contained.** A planner-written test ran `npm test` inside a test; vitest
+   started itself without end and filled the machine's memory. The namespace sandbox now caps
+   processes and has its own kill timer, and test lint sends such tests back to the planner.
+   A re-run then planned cleanly, passed S01 and parked S02 because its frozen test expected 27
+   characters for a 26-character string ("the test may be wrong"), which was correct.
+
 Nothing was deployed and GitHub CI was not touched. The "Needs a person" list below still holds.
 The research report is at `reports/Simmer CLI UX and features.md` (local only, gitignored).
 
