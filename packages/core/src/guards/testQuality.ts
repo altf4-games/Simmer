@@ -39,6 +39,55 @@ function syncOnPromises(src: string): boolean {
   return names.some((n) => new RegExp(`\\b${n}\\.\\w+Sync\\s*\\(`).test(src));
 }
 
+const VITEST_HELPERS = [
+  'describe',
+  'it',
+  'test',
+  'expect',
+  'vi',
+  'beforeAll',
+  'afterAll',
+  'beforeEach',
+  'afterEach',
+];
+
+/**
+ * Add vitest helpers a test uses but never imports. Without `globals: true` such a test fails
+ * with "afterAll is not defined" no matter what the code does (seen live: three of five planner
+ * tests in one plan). The fix is mechanical, so it is made here rather than sent back.
+ */
+export function addVitestImports(source: string): string {
+  const src = strip(source);
+  const imported = new Set<string>();
+  for (const m of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]vitest['"]/g))
+    for (const n of (m[1] ?? '').split(','))
+      imported.add(
+        n
+          .trim()
+          .split(/\s+as\s+/)
+          .pop() ?? '',
+      );
+  const missing = VITEST_HELPERS.filter(
+    (h) =>
+      !imported.has(h) &&
+      new RegExp(`(?<![.\\w$])${h}\\s*[.(]`).test(src) &&
+      // Declared in the file itself: not ours to import.
+      !new RegExp(`\\b(?:const|let|var|function|class|import)\\s+(?:\\*\\s+as\\s+)?${h}\\b`).test(
+        src,
+      ),
+  );
+  if (!missing.length) return source;
+  const existing = /import\s*\{([^}]*)\}\s*from\s*(['"])vitest\2\s*;?/.exec(source);
+  if (existing) {
+    const names = existing[1]!.trim().replace(/,\s*$/, '');
+    const line = `import { ${[names, ...missing].filter(Boolean).join(', ')} } from 'vitest';`;
+    return (
+      source.slice(0, existing.index) + line + source.slice(existing.index + existing[0].length)
+    );
+  }
+  return `import { ${missing.join(', ')} } from 'vitest';\n${source}`;
+}
+
 export function lintAcceptanceTest(
   path: string,
   source: string,

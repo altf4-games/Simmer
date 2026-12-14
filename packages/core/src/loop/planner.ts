@@ -2,7 +2,7 @@ import { parseEdits } from '../edits/format.ts';
 import { checkPath } from '../edits/paths.ts';
 import type { ScopeTable } from '../guards/scoping.ts';
 import { scanContent } from '../guards/patchContent.ts';
-import { lintAcceptanceTest } from '../guards/testQuality.ts';
+import { addVitestImports, lintAcceptanceTest } from '../guards/testQuality.ts';
 import type { ChatMessage } from '../providers/types.ts';
 import { Story, findCycle } from '../stories.ts';
 import { z } from 'zod';
@@ -165,8 +165,10 @@ export function parsePlan(text: string, maxStories = 25): ParsedPlan {
   for (const s of stories) {
     const skeleton = s.depends_on.length === 0 && s.size_class === 'XS';
     for (const a of s.acceptance) {
-      const src = tests.get(a);
-      if (src === undefined) continue;
+      const raw = tests.get(a);
+      if (raw === undefined) continue;
+      const src = addVitestImports(raw);
+      tests.set(a, src);
       const l = lintAcceptanceTest(a, src, { skeleton });
       problems.push(...l.problems.map((x) => `${s.id}: ${x}`));
       warnings.push(...l.warnings.map((x) => `${s.id}: ${x}`));

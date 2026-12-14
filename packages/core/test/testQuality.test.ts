@@ -252,3 +252,38 @@ new
     expect(p.edits.map((e) => e.path)).toEqual(['vitest.config.ts', 'a.ts']);
   });
 });
+
+import { addVitestImports } from '../src/guards/testQuality.ts';
+
+describe('missing vitest imports', () => {
+  it('adds hooks used without an import to the existing vitest import', () => {
+    const src = `import { describe, it, expect } from 'vitest';
+afterAll(() => {});
+describe('x', () => { it('y', () => expect(1 + 1).toBe(2)); });
+`;
+    const out = addVitestImports(src);
+    expect(out.split('\n')[0]).toBe("import { describe, it, expect, afterAll } from 'vitest';");
+  });
+
+  it('adds an import line when there is none', () => {
+    const out = addVitestImports("test('a', () => { expect(sum(1, 2)).toBe(3); });\n");
+    expect(out.split('\n')[0]).toBe("import { test, expect } from 'vitest';");
+  });
+
+  it('leaves alone what is already imported, declared, or a method call', () => {
+    const src = `import { it, expect } from 'vitest';
+const describe = (n: string, f: () => void) => f();
+it('a', () => expect(/x/.test('x')).toBe(true));
+`;
+    expect(addVitestImports(src)).toBe(src);
+  });
+
+  it('then passes test lint without the globals warning', () => {
+    const out = addVitestImports(
+      "import { it, expect } from 'vitest';\nbeforeEach(() => {});\nit('a', () => expect(f()).toBe(1));\n",
+    );
+    expect(lintAcceptanceTest('tests/acceptance/a.test.ts', out).warnings.join(' ')).not.toMatch(
+      /globals/,
+    );
+  });
+});
