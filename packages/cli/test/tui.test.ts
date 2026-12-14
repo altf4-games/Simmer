@@ -27,7 +27,7 @@ const NOW = Date.parse('2026-12-13T21:40:00Z'); // 03:10 IST
 
 function demoModel(over: Partial<DashboardModel> = {}): DashboardModel {
   const dir = buildDemo(join(mkdtempSync(join(tmpdir(), 'simmer-demo-')), 'repo'), NOW);
-  const ws = loadWorkspace(dir, join(dir, '.simmer/state'), SHIPPED_REGISTRY);
+  const ws = loadWorkspace(dir, join(dir, 'simmer-build/state'), SHIPPED_REGISTRY);
   return {
     repo: 'you/habit-tracker',
     version: '0.1.0',
@@ -165,7 +165,7 @@ describe('dashboard', () => {
 
   it('the timeline lists attempts and notes in time order', () => {
     const dir = buildDemo(join(mkdtempSync(join(tmpdir(), 'simmer-demo-')), 'repo'), NOW);
-    const ev = events(loadWorkspace(dir, join(dir, '.simmer/state'), SHIPPED_REGISTRY));
+    const ev = events(loadWorkspace(dir, join(dir, 'simmer-build/state'), SHIPPED_REGISTRY));
     expect(ev.length).toBeGreaterThan(10);
     for (let i = 1; i < ev.length; i++) expect(ev[i]!.at).toBeGreaterThanOrEqual(ev[i - 1]!.at);
     expect(ev.some((e) => /S03 passed/.test(e.text))).toBe(true);
@@ -206,7 +206,7 @@ describe('simmer retry', () => {
       ['tpm has no headroom until 2026-12-14T01:58:00.000Z', false],
     ] as const) {
       const dir = buildDemo(join(mkdtempSync(join(tmpdir(), 'simmer-retry-')), 'repo'), NOW);
-      const p = join(dir, '.simmer/state/state.json');
+      const p = join(dir, 'simmer-build/state/state.json');
       const st = JSON.parse(readState(p, 'utf8')) as Record<string, unknown>;
       st.next_wake = new Date(NOW + 3_600_000).toISOString();
       st.next_wake_reason = reason;
@@ -262,7 +262,7 @@ describe('a repository with no commits yet', () => {
     expect(() =>
       gitRun('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], { cwd: dir, stdio: 'pipe' }),
     ).toThrow();
-    expect(p.work).toContain('.simmer');
+    expect(p.work).toContain('simmer-build');
   });
 });
 
@@ -285,10 +285,10 @@ describe('simmer stop with a build running here', () => {
       const files = runFiles(dir);
       writeState(files.pid, String(fake.pid));
       expect(runningBuild(dir)).toBe(fake.pid);
-      const before = readState(join(dir, '.simmer/state/state.json'), 'utf8');
+      const before = readState(join(dir, 'simmer-build/state/state.json'), 'utf8');
       runStop({ cwd: dir, noPush: true });
       expect(exists(files.stop)).toBe(true);
-      expect(readState(join(dir, '.simmer/state/state.json'), 'utf8')).toBe(before);
+      expect(readState(join(dir, 'simmer-build/state/state.json'), 'utf8')).toBe(before);
     } finally {
       fake.kill();
     }

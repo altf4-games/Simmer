@@ -45,7 +45,7 @@ import {
   writeText,
 } from '@simmer/actions';
 import { loadDotEnv } from '../env.ts';
-import { ensureWorktrees, repoRoot } from '../repo.ts';
+import { ensureWorktrees, localBase, repoRoot } from '../repo.ts';
 import { c, CliError, heading, info, ok, warn } from '../ui.ts';
 
 export interface PlanOptions {
@@ -357,7 +357,7 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
     plan = check(text);
   }
   if (plan.problems.length) {
-    const raw = join(p.root, `.${BRAND.bin}`, 'plan-response.txt');
+    const raw = join(localBase(p.root), 'plan-response.txt');
     writeText(raw, text);
     throw new CliError(
       `the plan the model returned is not usable:\n  - ${[...new Set(plan.problems)].slice(0, 10).join('\n  - ')}\nNothing was written. The raw answer is in ${relative(p.root, raw)}. Run the command again; a different model may do better.`,
@@ -404,7 +404,7 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
     `wrote spec.md and stories.json on ${BRAND.stateBranch}, ${plan.tests.size} acceptance test ${plan.tests.size === 1 ? 'file' : 'files'} on ${BRAND.workBranch}`,
   );
   info(
-    `Read the spec in .${BRAND.bin}/state/spec.md and the tests in .${BRAND.bin}/work/tests/acceptance/.`,
+    `Read the spec in ${BRAND.localDir}/state/spec.md and the tests in ${BRAND.localDir}/work/tests/acceptance/.`,
   );
   if (process.env[`${BRAND.envPrefix}APP`] === '1')
     info(`Type ${c.cyan('/start')} to approve it, then ${c.cyan('/run')} to build it here.`);

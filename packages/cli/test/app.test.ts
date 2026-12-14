@@ -133,10 +133,37 @@ import { sleepUnlessStopped, stopFile } from '../src/commands/run.ts';
 describe('waiting for quota', () => {
   it('ends early when a stop is asked for', async () => {
     const root = mkt(pj(tmp(), 'simmer-stopwait-'));
-    mk(pj(root, '.simmer'));
+    mk(pj(root, 'simmer-build'));
     setTimeout(() => wf(stopFile(root), '1'), 50);
     const t0 = Date.now();
     await sleepUnlessStopped(60_000, root, 20);
     expect(Date.now() - t0).toBeLessThan(2000);
+  });
+});
+
+describe('the local folder', () => {
+  it('is visible: an old hidden .simmer folder is moved to simmer-build, worktrees and all', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { existsSync, readFileSync } = await import('node:fs');
+    const { paths } = await import('../src/repo.ts');
+    const root = mkt(pj(tmp(), 'simmer-move-'));
+    const g = (...a: string[]) => execFileSync('git', a, { cwd: root, stdio: 'pipe' }).toString();
+    g('init', '-q');
+    g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x');
+    wf(pj(root, '.gitignore'), '.simmer/\n');
+    g('worktree', 'add', '-q', '-b', 'simmer/work', pj(root, '.simmer/work'));
+    const p = paths(root);
+    expect(p.work).toBe(pj(root, 'simmer-build/work'));
+    expect(existsSync(pj(root, '.simmer'))).toBe(false);
+    expect(g('-C', p.work, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('simmer/work');
+    expect(readFileSync(pj(root, '.gitignore'), 'utf8')).toContain('simmer-build/');
+  });
+
+  it('is not moved while a build is running from it', async () => {
+    const { paths } = await import('../src/repo.ts');
+    const root = mkt(pj(tmp(), 'simmer-busy-'));
+    mk(pj(root, '.simmer'));
+    wf(pj(root, '.simmer/run.pid'), String(process.pid));
+    expect(paths(root).work).toBe(pj(root, '.simmer/work'));
   });
 });

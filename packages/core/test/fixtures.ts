@@ -19,8 +19,9 @@ export function story(id: string, over: Partial<Story> = {}): Story {
   };
 }
 
+/** Tests were written with private code on; they set it explicitly now that the default is off. */
 export function config(over: Record<string, unknown> = {}): Config {
-  return Config.parse(over);
+  return Config.parse({ privacy: { private_code: true }, ...over });
 }
 
 export function failed(

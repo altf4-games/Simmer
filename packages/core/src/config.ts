@@ -86,9 +86,9 @@ export const Config = z
     privacy: z
       .object({
         /** Treat the code as private: never route it to providers that may train on inputs. */
-        private_code: z.boolean().default(true),
+        private_code: z.boolean().default(false),
       })
-      .default({ private_code: true }),
+      .default({ private_code: false }),
     providers: z
       .object({
         /** Provider ids to use. Empty means every routable provider with a key present. */

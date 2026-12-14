@@ -208,7 +208,7 @@ Provider limits live in [`registry/providers.yml`](registry/providers.yml) as da
 | Gemini     | `GEMINI_API_KEY`     | the free tier may be used for training, so private code skips it    |
 | Anthropic  | `ANTHROPIC_API_KEY`  | paid: only with a policy that allows it, and hard caps              |
 
-With `private_code: true` (the default for private repos) Simmer only sends code to providers whose terms say they do not train on it. `simmer registry list` shows everything Simmer knows, and the [website](https://simmer-cli.vercel.app/#limits) has the free-tier table.
+By default (`private_code: false`) every free tier with a key is used, OpenRouter included; some may train on what you send. Set `private_code: true` and Simmer only sends code to providers whose terms say they do not train on it. `simmer registry list` shows everything Simmer knows, and the [website](https://simmer-cli.vercel.app/#limits) has the free-tier table.
 
 ## Safety
 

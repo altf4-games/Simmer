@@ -135,11 +135,11 @@ describe('init', () => {
     runInit({ cwd: dir, visibility: 'private', timezone: 'UTC' });
     const wf = readFileSync(join(dir, '.github/workflows/simmer-tick.yml'), 'utf8');
     expect(wf).toContain(`simmer-cli@${VERSION}`);
-    expect(readFileSync(join(dir, '.gitignore'), 'utf8')).toContain('.simmer/');
+    expect(readFileSync(join(dir, '.gitignore'), 'utf8')).toContain('simmer-build/');
     writeFileSync(join(dir, 'simmer/config.yml'), 'policy: free_only\n# mine\n');
     runInit({ cwd: dir, visibility: 'private' });
     expect(readFileSync(join(dir, 'simmer/config.yml'), 'utf8')).toContain('# mine');
-    expect(readFileSync(join(dir, '.gitignore'), 'utf8').match(/\.simmer\//g)).toHaveLength(1);
+    expect(readFileSync(join(dir, '.gitignore'), 'utf8').match(/simmer-build\//g)).toHaveLength(1);
   });
 
   it('the embedded workflow template matches templates/ (run pnpm embed after editing)', async () => {
@@ -257,12 +257,12 @@ describe('plan, start, stop in a real repo', () => {
       now: Date.parse('2026-12-13T16:00:00Z'),
       sleep: async () => undefined,
     });
-    const state = join(dir, '.simmer/state');
+    const state = join(dir, 'simmer-build/state');
     const stories = Stories.parse(JSON.parse(readFileSync(join(state, 'stories.json'), 'utf8')));
     expect(stories.stories.map((s) => s.id)).toEqual(['S01', 'S02']);
     expect(readFileSync(join(state, 'spec.md'), 'utf8')).toContain('Notes app');
     expect(
-      readFileSync(join(dir, '.simmer/work/tests/acceptance/notes.test.ts'), 'utf8'),
+      readFileSync(join(dir, 'simmer-build/work/tests/acceptance/notes.test.ts'), 'utf8'),
     ).toContain('createNote');
     expect(
       execFileSync('git', ['branch', '--list', 'simmer/*'], { cwd: dir, encoding: 'utf8' }),
@@ -271,7 +271,7 @@ describe('plan, start, stop in a real repo', () => {
     expect(st.kill_switch.stopped).toBe(true);
     expect(st.kill_switch.reason).toMatch(/awaiting approval/);
     // The planner key never lands in any file Simmer wrote.
-    for (const f of walk(join(dir, '.simmer')))
+    for (const f of walk(join(dir, 'simmer-build')))
       expect(readFileSync(f, 'utf8')).not.toContain('gsk_test_only');
 
     runStart({ cwd: dir, noDispatch: true, now: Date.parse('2026-12-13T16:05:00Z') });
@@ -328,10 +328,10 @@ describe('plan, start, stop in a real repo', () => {
     expect(sent).toContain('Check-ins on three consecutive local days');
     expect(sent).toContain('Accounts or login');
     expect(sent).toContain('Hono, SQLite via better-sqlite3');
-    expect(readFileSync(join(dir, '.simmer/state/guide.md'), 'utf8')).toMatch(/zod/);
+    expect(readFileSync(join(dir, 'simmer-build/state/guide.md'), 'utf8')).toMatch(/zod/);
     expect(
       execFileSync('git', ['log', '-1', '--format=%s'], {
-        cwd: join(dir, '.simmer/state'),
+        cwd: join(dir, 'simmer-build/state'),
         encoding: 'utf8',
       }),
     ).toContain('Habit tracker API');
@@ -373,7 +373,7 @@ describe('plan, start, stop in a real repo', () => {
     expect(bodies).toHaveLength(3);
     expect(bodies[2]).toContain('That answer cannot be used');
     expect(bodies[2]).toMatch(/stories/);
-    expect(readFileSync(join(dir, '.simmer/state/stories.json'), 'utf8')).toContain('S02');
+    expect(readFileSync(join(dir, 'simmer-build/state/stories.json'), 'utf8')).toContain('S02');
   }, 60_000);
 
   it('a plan with one blocked test file gets just that file rewritten (fits an 8K TPM)', async () => {
@@ -407,7 +407,7 @@ describe('plan, start, stop in a real repo', () => {
     expect(second.max_tokens).toBe(2500);
     expect(second.messages.at(-1)!.content).toContain('spreads process.env');
     expect(second.messages.at(-1)!.content).not.toContain('skeleton.test.ts');
-    const work = join(dir, '.simmer/work/tests/acceptance/notes.test.ts');
+    const work = join(dir, 'simmer-build/work/tests/acceptance/notes.test.ts');
     expect(readFileSync(work, 'utf8')).toContain("createNote('b')");
   }, 60_000);
 
@@ -416,7 +416,7 @@ describe('plan, start, stop in a real repo', () => {
     await expect(
       runPlanCommand('a keylogger that steals passwords', { cwd: dir, yes: true }),
     ).rejects.toThrow(/does not build/);
-    expect(() => statSync(join(dir, '.simmer'))).toThrow();
+    expect(() => statSync(join(dir, 'simmer-build'))).toThrow();
   });
 
   it('rejects a plan that tries to write outside tests/acceptance', async () => {
@@ -432,7 +432,7 @@ describe('plan, start, stop in a real repo', () => {
         sleep: async () => undefined,
       }),
     ).rejects.toThrow(/only create files under tests\/acceptance/);
-    expect(() => statSync(join(dir, '.simmer/state/stories.json'))).toThrow();
+    expect(() => statSync(join(dir, 'simmer-build/state/stories.json'))).toThrow();
   }, 60_000);
 });
 

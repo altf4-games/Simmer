@@ -13,6 +13,10 @@ export const BRAND = {
   stateBranch: 'simmer/state',
   /** Branch the agent's work is committed to (PR source). */
   workBranch: 'simmer/work',
+  /** Visible, gitignored folder with the local worktrees (work = the built code) and run files. */
+  localDir: 'simmer-build',
+  /** Where localDir used to be (hidden, so people could not find their code); moved on first use. */
+  oldLocalDir: '.simmer',
   /** Directory in the user's repo holding config and the registry snapshot. */
   configDir: 'simmer',
   /** Prefix for environment variables Simmer reads. */

@@ -32,7 +32,7 @@ export function buildDemo(dir: string, now = Date.now()): string {
   writeFileSync(join(dir, 'README.md'), '# habit tracker\n');
   git(dir, 'add', '.');
   git(dir, 'commit', '-qm', 'init');
-  const state = join(dir, '.simmer/state');
+  const state = join(dir, 'simmer-build/state');
   git(dir, 'worktree', 'add', '-q', '--detach', state);
   git(state, 'checkout', '-q', '--orphan', 'simmer/state');
   git(state, 'rm', '-rqf', '.');

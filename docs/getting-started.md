@@ -12,7 +12,7 @@ Make a key just for Simmer, so that if it ever leaks you can revoke it without b
 
 ## 2. Make a repo and add the key
 
-Any git repository works, even a brand-new one with no commits. Simmer never touches your current branch: it works on its own branches (`simmer/work` for code, `simmer/state` for its notes) in folders under `.simmer/`.
+Any git repository works, even a brand-new one with no commits. Simmer never touches your current branch: it works on its own branches (`simmer/work` for code, `simmer/state` for its notes) in folders under `simmer-build/`.
 
 ```sh
 mkdir csv2json && cd csv2json && git init
@@ -31,7 +31,7 @@ npx simmer-cli
 
 The app takes the whole terminal window. You type in the box at the bottom; the history above scrolls with the mouse wheel or PgUp/PgDn, and Esc jumps back to the bottom. Type `/` to see every command.
 
-Type `/init`. It writes `simmer/config.yml` with safe defaults: the `free_only` policy (no paid calls, ever), caps on attempts and tokens, and `private_code`, which keeps your code away from providers that may train on it.
+Type `/init`. It writes `simmer/config.yml` with safe defaults: the `free_only` policy (no paid calls, ever), caps on attempts and tokens, and `private_code: false`, so every free tier you have a key for is used, OpenRouter's free models included. Some of them may train on what you send; for code you want to keep private, set `private_code: true`.
 
 ## 4. Say what you want
 
@@ -43,7 +43,7 @@ a CLI that converts CSV files to JSON
 
 A model scopes it first and shows you three lists: what the first version includes, what waits for later, and what is never built (anything that needs real payments, a brand's name or assets, and so on). Then it asks up to three questions that matter for this project. Type an answer, or press Enter to take the default in brackets.
 
-Then the planner writes the stories, each small enough for one attempt, and the acceptance tests for each. The tests are written **before** any code and are **frozen**: nothing that writes code can change them. The plan is on `simmer/state` (`.simmer/state/spec.md`, `stories.json`) and the tests are in `.simmer/work/tests/acceptance/`. Read a few; they are what "done" means.
+Then the planner writes the stories, each small enough for one attempt, and the acceptance tests for each. The tests are written **before** any code and are **frozen**: nothing that writes code can change them. The plan is on `simmer/state` (`simmer-build/state/spec.md`, `stories.json`) and the tests are in `simmer-build/work/tests/acceptance/`. Read a few; they are what "done" means.
 
 For anything more than a toy, write a [recipe](recipes.md) instead of one line: `simmer recipe` creates `RECIPE.md`, and `/plan` with no idea reads it.
 
@@ -78,7 +78,7 @@ Useful commands while it runs, or after:
 
 The status line and `/status` say **Blocked: needs you** when a parked story blocks the stories after it. `/story S01` shows each attempt and the failing test. Common causes:
 
-- **The test is wrong.** Planners sometimes write tests that no code can pass. If two different models failed the same assertion, Simmer parks the story as "the test may be wrong". Fix the test in `.simmer/work`, commit it there, then `/retry S01`.
+- **The test is wrong.** Planners sometimes write tests that no code can pass. If two different models failed the same assertion, Simmer parks the story as "the test may be wrong". Fix the test in `simmer-build/work`, commit it there, then `/retry S01`.
 - **The story is too big for a free model.** Split it by hand in the plan, or `/skip` it and finish it yourself.
 - **The plan is off.** Make a new one: `/plan` with a clearer request, or a recipe.
 

@@ -10,7 +10,7 @@ import {
   runTest,
 } from '@simmer/actions';
 import { loadDotEnv } from '../env.ts';
-import { ensureWorktrees, repoRoot } from '../repo.ts';
+import { ensureWorktrees, localBase, repoRoot } from '../repo.ts';
 import { restoreCursorOnExit } from '../tui/live.ts';
 import { theme } from '../tui/term.ts';
 import { TickView } from '../tui/tickView.ts';
@@ -144,7 +144,7 @@ async function loop(
     const now = Date.now();
     const runId = `local-${now}`;
     rmSync(p.out, { recursive: true, force: true });
-    keepRecentRuns(join(p.root, `.${BRAND.bin}`, 'runs'), 20);
+    keepRecentRuns(join(localBase(p.root), 'runs'), 20);
     const d = runPlan({
       configDir: root,
       stateDir: p.state,
@@ -195,7 +195,7 @@ async function loop(
     if (d.kind === 'attempt' || r.continue)
       view.result(r.summary, now, d.kind === 'attempt' ? (d.model ?? undefined) : undefined);
     // Keep this tick's artifacts (decision, answer, test output) for `simmer story` and debugging.
-    cpSync(p.out, join(p.root, `.${BRAND.bin}`, 'runs', runId), {
+    cpSync(p.out, join(localBase(p.root), 'runs', runId), {
       recursive: true,
       filter: (src) => !src.includes(`${join(p.out, 'workspace')}`),
     });
@@ -209,7 +209,9 @@ async function loop(
     }
     view.close();
     if (d.kind === 'done')
-      ok(`all stories are done. Review ${BRAND.workBranch} and REPORT.md in .${BRAND.bin}/state.`);
+      ok(
+        `all stories are done. Your code is in ${BRAND.localDir}/work (branch ${BRAND.workBranch}); the report is ${BRAND.localDir}/state/REPORT.md.`,
+      );
     else if (d.kind === 'sleep' && d.until)
       warn(
         `resting until ${new Date(Date.parse(d.until)).toLocaleString('en-GB', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit' })}: ${waitReason(d.reason)}. Run again then, or let the workflow wake it.`,
@@ -255,7 +257,7 @@ export function stopMessage(reason: string): string {
 
 /** Files a local build shares with the app: its output, its process id, and a stop request. */
 export function runFiles(root: string): { log: string; pid: string; stop: string } {
-  const base = join(root, `.${BRAND.bin}`);
+  const base = localBase(root);
   return { log: join(base, 'run.log'), pid: join(base, 'run.pid'), stop: join(base, 'run.stop') };
 }
 

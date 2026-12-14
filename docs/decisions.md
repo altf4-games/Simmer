@@ -157,3 +157,9 @@ The one-page night timeline stays, but it no longer opens the page. A sticky nav
 ## 2026-12-14: a UI plan always ends with "Open it in a browser"
 
 A cookie clicker passed all ten stories, game logic and a tested React UI, and still had no `index.html` and no `npm run dev`: the planner never wrote that story. When a plan has a UI (a `.tsx` test, or tests that import React or Testing Library) and no test looks at `index.html`, Simmer appends one more story that depends on the UI stories. Its test is written by Simmer, not the planner, and only reads files: a `dev` script that runs Vite, the React plugin, an `index.html` with a root element and a module script, and an entry that calls `createRoot`. On the live repo the story passed on the second attempt, and the result built in the sandbox and ran in a browser.
+
+## 2026-12-14: private_code defaults to false; the local folder is visible
+
+At the owner's request. `private_code: true` left OpenRouter's free models unused, which on a free-only setup is most of the spare quota. The router rule is unchanged; only the default flipped, and `init` warns about it every time and says how to turn it on.
+
+The local worktrees moved from the hidden `.simmer/` to `simmer-build/` (still gitignored), because people could not find their code in a dot folder. An existing `.simmer/` is moved on the first run, and `git worktree repair` relinks the worktrees; it is left alone while a build is running from it.

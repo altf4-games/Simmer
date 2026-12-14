@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { BRAND } from '@simmer/core';
 import { git } from '@simmer/actions';
@@ -28,8 +28,38 @@ export function repoRoot(cwd = process.cwd()): string {
   }
 }
 
+/**
+ * The visible local folder (simmer-build). Repos set up before 0.1.7 have it hidden as .simmer,
+ * where people could not find their code; it is moved the first time Simmer runs there, unless a
+ * build is running from it (moving its worktrees would pull them out from under it).
+ */
+export function localBase(root: string): string {
+  const now = join(root, BRAND.localDir);
+  const old = join(root, BRAND.oldLocalDir);
+  if (existsSync(now) || !existsSync(old)) return now;
+  try {
+    const pid = Number(readFileSync(join(old, 'run.pid'), 'utf8').trim());
+    if (pid > 0) {
+      process.kill(pid, 0);
+      return old;
+    }
+  } catch {
+    // no pid file, or the process is gone: safe to move
+  }
+  renameSync(old, now);
+  const trees = ['state', 'work']
+    .map((d) => join(now, d))
+    .filter((d) => existsSync(join(d, '.git')));
+  if (trees.length) git(root, ['worktree', 'repair', ...trees], { allowFail: true });
+  const gi = join(root, '.gitignore');
+  const line = `${BRAND.localDir}/`;
+  if (existsSync(gi) && !readFileSync(gi, 'utf8').split('\n').includes(line))
+    appendFileSync(gi, `\n# ${BRAND.name}: the build (simmer-build/work is your code)\n${line}\n`);
+  return now;
+}
+
 export function paths(root: string): RepoPaths {
-  const base = join(root, `.${BRAND.bin}`);
+  const base = localBase(root);
   return { root, state: join(base, 'state'), work: join(base, 'work'), out: join(base, 'out') };
 }
 
@@ -38,12 +68,12 @@ function hasRef(root: string, ref: string): boolean {
 }
 
 /**
- * Make sure `.simmer/state` and `.simmer/work` are worktrees of the two Simmer branches, creating
+ * Make sure `simmer-build/state` and `simmer-build/work` are worktrees of the two Simmer branches, creating
  * the branches if needed (state as an empty orphan, work from the default branch).
  */
 export function ensureWorktrees(root: string, opts: { create: boolean }): RepoPaths {
   const p = paths(root);
-  mkdirSync(join(root, `.${BRAND.bin}`), { recursive: true });
+  mkdirSync(localBase(root), { recursive: true });
   git(root, ['fetch', '-q', 'origin'], { allowFail: true });
   for (const [dir, branch] of [
     [p.state, BRAND.stateBranch],

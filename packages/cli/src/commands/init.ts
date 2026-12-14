@@ -51,7 +51,8 @@ schedule:
   night_starts: "22:00"
   stop_before: "07:00"
 
-# Treat the code as private: never send it to providers that may train on inputs.
+# true: never send the code to providers that may train on inputs (fewer free models).
+# false (the default): every free tier you have a key for, OpenRouter included.
 privacy:
   private_code: ${opts.privateCode}
 
@@ -113,9 +114,9 @@ export function runInit(opts: InitOptions): void {
   if (existsSync(cfg) && !opts.force)
     warn(`${BRAND.configDir}/config.yml exists; leaving it alone`);
   else {
-    writeFileSync(cfg, renderConfig({ privateCode: visibility === 'private', timezone: tz }));
+    writeFileSync(cfg, renderConfig({ privateCode: false, timezone: tz }));
     ok(
-      `wrote ${BRAND.configDir}/config.yml (policy: free_only, private_code: ${visibility === 'private'}, timezone: ${tz})`,
+      `wrote ${BRAND.configDir}/config.yml (policy: free_only, private_code: false, timezone: ${tz})`,
     );
   }
   const prov = join(cfgDir, 'providers.yml');
@@ -124,7 +125,7 @@ export function runInit(opts: InitOptions): void {
     ok(`wrote ${BRAND.configDir}/providers.yml (empty override file)`);
   }
   const gi = join(root, '.gitignore');
-  const line = `.${BRAND.bin}/`;
+  const line = `${BRAND.localDir}/`;
   if (!existsSync(gi) || !readFileSync(gi, 'utf8').split('\n').includes(line)) {
     appendFileSync(gi, `${existsSync(gi) ? '\n' : ''}# ${BRAND.name} local worktrees\n${line}\n`);
     ok(`added ${line} to .gitignore`);
@@ -155,15 +156,8 @@ export function runInit(opts: InitOptions): void {
     );
     info('Each tick is one story attempt. Simmer stops at the caps in simmer/config.yml.');
   }
-  if (visibility === 'private') {
-    info(
-      c.dim(
-        'privacy.private_code is true: providers that may train on your code (Gemini free tier, some OpenRouter routes) are not used.',
-      ),
-    );
-  } else {
-    warn(
-      'public repo: privacy.private_code is false, so free tiers that train on inputs may see your code.',
-    );
-  }
+  // Off by default, so every free tier with a key is used (OpenRouter's free models among them).
+  warn(
+    `privacy.private_code is false: free tiers that may train on inputs (OpenRouter routes, Gemini's free tier) can see this code. For code you want to keep private, set it to true in ${BRAND.configDir}/config.yml.`,
+  );
 }

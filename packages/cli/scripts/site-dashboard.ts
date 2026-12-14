@@ -18,7 +18,7 @@ const SGR_ONE = new RegExp(`^${ESC}\\[([0-9;]*)m$`);
 // 01:12 IST: mid-night, so the strip, the waits and the estimate all have something to show.
 const NOW = Date.parse('2026-12-13T19:42:00Z');
 const dir = buildDemo(join(mkdtempSync(join(tmpdir(), 'simmer-site-')), 'repo'), NOW);
-const ws = loadWorkspace(dir, join(dir, '.simmer/state'), SHIPPED_REGISTRY);
+const ws = loadWorkspace(dir, join(dir, 'simmer-build/state'), SHIPPED_REGISTRY);
 const keys = ['groq', 'gemini'];
 // Shown mid-tick: S05 is being retried on the model that still has quota.
 ws.state.next_wake = null;

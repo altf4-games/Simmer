@@ -377,9 +377,9 @@ const FAQ: [string, React.ReactNode][] = [
   [
     'Does my code go to providers that train on it?',
     <>
-      Not by default. With <code>private_code: true</code> (the default) Simmer only routes to
-      providers whose terms say they do not train on your inputs. Turn it off for public or
-      throwaway projects to use more free models.
+      It can: by default Simmer uses every free tier you have a key for, and some (OpenRouter
+      routes, Gemini&apos;s free tier) may train on inputs. Set <code>private_code: true</code> and
+      it only routes to providers whose terms say they do not train on your code.
     </>,
   ],
   [

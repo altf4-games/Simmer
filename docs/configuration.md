@@ -48,7 +48,7 @@ claude:
   max_iterations_per_night: 20
 
 privacy:
-  private_code: true # never send code to providers that may train on inputs
+  private_code: false # true: never send code to providers that may train on inputs
 
 providers:
   enabled: [] # provider ids to use; empty means every one with a key set
@@ -57,7 +57,7 @@ notify:
   relay_url: null # your deployed notify-worker, e.g. https://simmer-notify.<you>.workers.dev
 ```
 
-`simmer init` sets `private_code` from the repository's visibility: private repositories get `true`, public ones `false`.
+`private_code` is `false` by default, so OpenRouter's free models and every other free tier with a key are used. Some of those providers may train on inputs; set it to `true` for code you want to keep private (fewer free models are then available).
 
 ## Secrets
 

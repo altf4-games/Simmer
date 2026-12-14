@@ -223,3 +223,11 @@ describe('router', () => {
     expect(d.kind === 'go' && d.ref.key).toBe('groq/openai/gpt-oss-120b');
   });
 });
+
+import { Config as ConfigSchema } from '../src/config.ts';
+
+describe('the privacy default', () => {
+  it('is off, so every free tier with a key is used (OpenRouter included)', () => {
+    expect(ConfigSchema.parse({}).privacy.private_code).toBe(false);
+  });
+});

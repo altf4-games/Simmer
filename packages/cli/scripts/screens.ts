@@ -47,7 +47,7 @@ const demo = buildDemo(join(mkdtempSync(join(tmpdir(), 'simmer-screens-')), 'hab
 execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/you/habit-tracker.git'], {
   cwd: demo,
 });
-const statePath = join(demo, '.simmer/state/state.json');
+const statePath = join(demo, 'simmer-build/state/state.json');
 const st = JSON.parse(readFileSync(statePath, 'utf8')) as Record<string, unknown>;
 st.next_wake = null;
 writeFileSync(statePath, JSON.stringify(st, null, 2));
