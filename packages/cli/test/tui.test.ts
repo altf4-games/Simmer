@@ -243,3 +243,25 @@ describe('needs-you notes', () => {
     expect(out).toEqual(['S02 parked: every rung failed', 'blocked: S03 depends on parked S02']);
   });
 });
+
+import { execFileSync as gitRun } from 'node:child_process';
+import { ensureWorktrees } from '../src/repo.ts';
+
+describe('a repository with no commits yet', () => {
+  it('gets both Simmer branches without touching the default branch', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'simmer-empty-'));
+    gitRun('git', ['init', '-q'], { cwd: dir });
+    const p = ensureWorktrees(dir, { create: true });
+    const branches = gitRun('git', ['branch', '--format=%(refname:short)'], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+    expect(branches).toContain('simmer/state');
+    expect(branches).toContain('simmer/work');
+    // The user's own branch still has no commits: Simmer did not create one there.
+    expect(() =>
+      gitRun('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], { cwd: dir, stdio: 'pipe' }),
+    ).toThrow();
+    expect(p.work).toContain('.simmer');
+  });
+});

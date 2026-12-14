@@ -13,7 +13,7 @@ import { z } from 'zod';
  */
 
 export const DEFAULT_STACK =
-  'TypeScript (strict), Node 22, Hono for the HTTP API, React with Vite for the UI, SQLite via better-sqlite3, vitest for tests. No network access in tests: stub external services.';
+  'TypeScript (strict), Node 22, vitest for tests. Only when the request needs them: React with Vite for a UI, Hono for an HTTP API, SQLite via better-sqlite3 for a database. Never add a part "for later". No network access in tests: stub external services.';
 
 export function buildPlannerPrompt(opts: {
   request: string;

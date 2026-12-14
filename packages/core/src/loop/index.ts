@@ -5,3 +5,4 @@ export * from './tick.ts';
 export * from './planner.ts';
 export * from './repoMap.ts';
 export * from './suspect.ts';
+export * from './scoping.ts';

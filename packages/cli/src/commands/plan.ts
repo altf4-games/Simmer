@@ -1,10 +1,17 @@
-import { createInterface } from 'node:readline/promises';
+import { createInterface } from 'node:readline';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import {
   admit,
   BRAND,
   buildPlannerPrompt,
+  buildScopingPrompt,
+  mergeScope,
+  parseScoping,
+  SCOPING_MAX_TOKENS,
+  type Scoping,
+  type ScopingQuestion,
+  scopingAnswers,
   classifyRequest,
   emptyState,
   estimateTokens,
@@ -66,19 +73,28 @@ export function printScope(scope: ScopeTable): void {
 }
 
 async function askQuestions(
-  questions: string[],
+  questions: ScopingQuestion[],
   given: string[] | undefined,
   interactive: boolean,
 ): Promise<string[]> {
   if (given?.length) return given;
   if (!interactive || questions.length === 0) return [];
-  heading('Three questions, asked once');
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  heading(questions.length === 1 ? 'One question' : `${questions.length} questions, asked once`);
+  // Read lines through the iterator: it keeps lines that arrive before their question is printed
+  // (a paste, or the app answering quickly), and ends cleanly if input closes early.
+  const rl = createInterface({ input: process.stdin, terminal: false });
+  const lines = rl[Symbol.asyncIterator]();
   const answers: string[] = [];
   try {
-    for (const q of questions.slice(0, 3)) {
-      const a = (await rl.question(`  ${q}\n  > `)).trim();
-      if (a) answers.push(`${q} ${a}`);
+    for (const q of questions) {
+      const def = q.suggestion ? c.dim(` [${q.suggestion}]`) : '';
+      process.stdout.write(`  ${q.text}${def}\n  > `);
+      const next = await lines.next();
+      const a = next.done ? '' : String(next.value).trim();
+      // Piped input is not echoed by a terminal; the app shows answers itself.
+      if (!process.stdin.isTTY && process.env[`${BRAND.envPrefix}APP`] !== '1')
+        process.stdout.write(`${a}\n`);
+      answers.push(a);
     }
   } finally {
     rl.close();
@@ -126,14 +142,6 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
   for (const n of s.notes) info(c.dim(n));
   if (recipe) request = recipeRequest(recipe);
   else request = s.rewritten;
-  const scope = recipe ? recipeScope(recipe, scopeTable(s.category)) : scopeTable(s.category);
-  printScope(scope);
-  const answers = await askQuestions(
-    scope.questions,
-    opts.answer,
-    (process.stdin.isTTY === true || process.env[`${BRAND.envPrefix}ASK`] === '1') && !opts.yes,
-  );
-
   const p = ensureWorktrees(root, { create: !opts.dryRun });
   const ws = loadWorkspace(root, p.state, SHIPPED_REGISTRY);
   if (ws.stories && ws.stories.stories.some((x) => x.status === 'passed') && !opts.yes) {
@@ -141,6 +149,34 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
       `a plan with passing stories already exists on ${BRAND.stateBranch}. Re-planning replaces it; pass --yes to confirm.`,
     );
   }
+  const keys = keysPresent(ws.registry, process.env);
+  if (keys.length === 0) {
+    throw new CliError(
+      `no provider key found in the environment. Export one (for example GROQ_API_KEY) or put it in ${root}/.env, which must stay out of git.`,
+    );
+  }
+
+  // A recipe already says what to build. A one-line request is scoped by the model first, which
+  // also writes the questions that matter for this project.
+  let scope: ScopeTable = recipe
+    ? recipeScope(recipe, scopeTable(s.category))
+    : scopeTable(s.category);
+  let questions: ScopingQuestion[] = [];
+  if (!recipe) {
+    const scoped = await scopeWithModel(ws, keys, request, now, opts.fetchImpl);
+    if (scoped) {
+      scope = mergeScope(scope, scoped);
+      questions = scoped.questions;
+    } else info(c.dim('could not scope this with a model right now; using the plain defaults'));
+  }
+  printScope(scope);
+  const given = await askQuestions(
+    questions,
+    opts.answer,
+    (process.stdin.isTTY === true || process.env[`${BRAND.envPrefix}ASK`] === '1') && !opts.yes,
+  );
+  const answers = questions.length ? scopingAnswers(questions, given) : given;
+
   const messages = buildPlannerPrompt({
     request,
     scope,
@@ -150,43 +186,47 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
     ...(recipe ? { recipeNotes: recipePlannerNotes(recipe) } : {}),
   });
   const promptTokens = estimateTokens(messages.map((m) => m.content).join('\n'));
-  const keys = keysPresent(ws.registry, process.env);
-  if (keys.length === 0) {
-    throw new CliError(
-      `no provider key found in the environment. Export one (for example GROQ_API_KEY) or put it in ${root}/.env, which must stay out of git.`,
-    );
-  }
-
   let chosen: ModelRef | null = null;
   let maxOut = 0;
+  let clock = now;
   const kindsList =
     ws.config.policy === 'free_only'
       ? [['free_api'] as const]
       : [['free_api'] as const, ['paid_api'] as const];
   const reasons: string[] = [];
-  outer: for (const kinds of kindsList) {
-    for (const out of [16_000, 8_000, 6_000]) {
-      const r = route(
-        ws.registry,
-        ws.ledger,
-        ws.config,
-        {
-          tier: 'planner',
-          kinds: [...kinds],
-          tokens: promptTokens + out,
-          minStrength: 3,
-          preferStrongest: true,
-          keysPresent: keys,
-        },
-        now,
-      );
-      if (r.kind === 'go') {
-        chosen = r.ref;
-        maxOut = out;
-        break outer;
+  // The scoping call may have used this minute's tokens: a short refill is worth waiting for.
+  for (let round = 0; round < 2 && !chosen; round++) {
+    let soonest = Infinity;
+    outer: for (const kinds of kindsList) {
+      for (const out of [16_000, 8_000, 6_000]) {
+        const r = route(
+          ws.registry,
+          ws.ledger,
+          ws.config,
+          {
+            tier: 'planner',
+            kinds: [...kinds],
+            tokens: promptTokens + out,
+            minStrength: 3,
+            preferStrongest: true,
+            keysPresent: keys,
+          },
+          clock,
+        );
+        if (r.kind === 'go') {
+          chosen = r.ref;
+          maxOut = out;
+          break outer;
+        }
+        if (r.kind === 'wait') soonest = Math.min(soonest, r.until);
+        reasons.push(...r.reasons);
       }
-      reasons.push(...r.reasons);
     }
+    const ms = soonest - clock;
+    if (chosen || round > 0 || ms > 120_000) break;
+    info(c.dim(`waiting ${Math.ceil(ms / 1000)}s for the per-minute token limit to refill`));
+    await (opts.sleep ?? ((t: number) => new Promise((r) => setTimeout(r, t))))(ms + 1000);
+    clock += ms + 1000;
   }
   if (!chosen) {
     throw new CliError(
@@ -196,7 +236,6 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
   info(c.dim(`planning with ${chosen.key} (prompt ~${promptTokens} tokens, up to ${maxOut} out)`));
   const key = process.env[chosen.provider.key_env ?? ''] ?? '';
   const ref = chosen;
-  let clock = now;
   const ask = async (msgs: typeof messages, maxTokens = maxOut) => {
     const now = clock;
     const res = await callModel({
@@ -370,4 +409,63 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
     info(
       `Then run \`${BRAND.bin} eta\` for an estimate and \`${BRAND.bin} start\` to begin (on this machine: \`${BRAND.bin} start --no-dispatch\`, then \`${BRAND.bin} run --local\`).`,
     );
+}
+
+/** One short call for the scope and the questions; null on any failure (the caller falls back). */
+async function scopeWithModel(
+  ws: ReturnType<typeof loadWorkspace>,
+  keys: string[],
+  request: string,
+  now: number,
+  fetchImpl: PlanOptions['fetchImpl'],
+): Promise<Scoping | null> {
+  const messages = buildScopingPrompt(request);
+  const tokens = estimateTokens(messages.map((m) => m.content).join('\n')) + SCOPING_MAX_TOKENS;
+  const r = route(
+    ws.registry,
+    ws.ledger,
+    ws.config,
+    {
+      tier: 'planner',
+      kinds: ['free_api'],
+      tokens,
+      minStrength: 3,
+      preferStrongest: true,
+      keysPresent: keys,
+    },
+    now,
+  );
+  if (r.kind !== 'go') return null;
+  info(c.dim(`scoping with ${r.ref.key}`));
+  try {
+    const res = await callModel({
+      ref: r.ref,
+      messages,
+      maxTokens: SCOPING_MAX_TOKENS,
+      key: process.env[r.ref.provider.key_env ?? ''] ?? '',
+      ledger: ws.ledger,
+      config: ws.config,
+      night: 'plan',
+      story: null,
+      now,
+      fetchImpl,
+      accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
+    });
+    if (!res.refused && res.status > 0)
+      recordHttp(
+        ws.ledger,
+        { provider: r.ref.provider, model: r.ref.model },
+        {
+          status: res.status,
+          headers: res.headers,
+          body: res.body,
+          tokensUsed: res.usage?.total ?? 0,
+        },
+        now,
+        Math.random,
+      );
+    return res.ok && res.text ? parseScoping(res.text) : null;
+  } catch {
+    return null;
+  }
 }

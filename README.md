@@ -16,11 +16,11 @@ It is for side projects, portfolios and hackathon scaffolds: greenfield code wit
 
 ## Try it on your machine
 
-Run `npx simmer-cli` inside any git repository. It opens an app you stay in, like Claude Code: output scrolls above, and you type at the bottom.
+Run `npx simmer-cli` inside any git repository, even a brand-new one with no commits. It opens an app that takes the whole terminal window, like Claude Code: you type at the bottom, and its history scrolls inside the app (mouse wheel or PgUp/PgDn, Esc to jump back down). Quitting gives you your terminal back exactly as it was.
 
 <p align="center"><img src="docs/screenshots/app-build.png" alt="The Simmer app: a header box, the commands typed so far, a live line saying S02 is being checked, the input box, and a status line with 1 of 5 stories passed" width="760"></p>
 
-- Type what you want built in plain words: _a CLI that converts CSV files to JSON_. Simmer scopes it, asks at most three questions (answer in the same box, or press Enter to skip) and writes stories with frozen tests.
+- Type what you want built in plain words: _a CLI that converts CSV files to JSON_. A model scopes it first: what a small first version includes, what waits, and up to three questions that matter for that project (for a game: where it runs, how progress is saved). Answer in the same box, or press Enter to take the default shown in brackets. Then it writes stories with frozen tests.
 - `/start` approves the plan. `/run` builds it here, one story at a time; the live line shows the story, the model and the stage, and counts down while a rate limit refills.
 - Esc stops the build after the current step; Ctrl-C stops it at once. Nothing keeps running after you leave.
 - Type `/` for every command: `/status`, `/story S03`, `/log`, `/eta`, `/retry S03`, `/skip S03`, `/recipe`, `/doctor`. Tab completes, ↑ and ↓ go through what you typed before.

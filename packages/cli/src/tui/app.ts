@@ -1,12 +1,14 @@
 /**
- * `simmer` in a terminal: one app to stay in, like Claude Code. Output scrolls above; at the
- * bottom sit a live activity line, the input box, and either the slash-command menu or a status
- * line. Every command, and the build itself, runs as a child process of the same CLI, so the
+ * `simmer` in a terminal: one app to stay in, like Claude Code. It takes the whole window (the
+ * alternate screen) and keeps its own history, scrolled with the mouse wheel or PgUp/PgDn, so
+ * scrolling never leaves the app. At the bottom sit a live activity line, the input box, and
+ * either the slash-command menu or a status line. Every command, and the build itself, runs as a child process of the same CLI, so the
  * screen stays responsive while tests run and the app can never drift from the commands.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { homedir } from 'node:os';
 import { emitKeypressEvents } from 'node:readline';
+import { PassThrough } from 'node:stream';
 import { BRAND } from '@simmer/core';
 import { model } from '../commands/dash.ts';
 import { openWorkspace, providerKeys } from '../commands/control.ts';
@@ -16,7 +18,7 @@ import { VERSION } from '../version.ts';
 import { clock, duration, glyph, SIMMER_VERBS, spinnerFrame } from './components.ts';
 import { renderDashboard, type DashboardModel } from './dashboard.ts';
 import { edit, EMPTY, History, type Key, type LineState } from './input.ts';
-import { LiveRegion } from './live.ts';
+import { diffFrame, ENTER, layout, LEAVE, parseMouse } from './screen.ts';
 import { matchSlash, parseSlash, SLASH, type Slash } from './slash.ts';
 import { padEnd, stripAnsi, termWidth, theme, truncate, width, type Theme } from './term.ts';
 import { summaryStatus } from './tickView.ts';
@@ -47,7 +49,15 @@ const short = (m: string) => m.split('/').pop() ?? m;
 export class App {
   private readonly t: Theme = theme();
   private readonly out = process.stdout;
-  private readonly live = new LiveRegion(this.out);
+  /** Everything printed so far; the app scrolls it itself (the terminal's scrollback is not used). */
+  private transcript: string[] = [];
+  private scroll = 0;
+  private prevFrame: string[] = [];
+  private pasting = false;
+  private readonly keys = new PassThrough();
+  private readonly restore = () => {
+    if (this.out.isTTY) this.out.write(LEAVE);
+  };
   private readonly history = new History();
   private line: LineState = EMPTY;
   private menuAt = 0;
@@ -71,15 +81,26 @@ export class App {
   }
 
   async run(): Promise<void> {
+    this.out.write(ENTER);
+    // Leave the alternate screen however the process ends, so the terminal is never left broken.
+    process.once('exit', this.restore);
+    for (const sig of ['SIGTERM', 'SIGHUP'] as const)
+      process.once(sig, () => {
+        this.restore();
+        process.exit(129);
+      });
     this.refresh();
     this.print(this.header());
     if (this.dash && this.dash.stories.length)
       this.print(renderDashboard(this.t, { ...this.dash, interactive: false }, this.w()).slice(4));
     const stdin = process.stdin;
-    emitKeypressEvents(stdin);
     stdin.setRawMode(true);
     stdin.resume();
-    stdin.on('keypress', this.onKey);
+    // Mouse reports are taken out first (the wheel scrolls); everything else goes to readline's
+    // key decoder.
+    emitKeypressEvents(this.keys);
+    this.keys.on('keypress', this.onKey);
+    stdin.on('data', this.onData);
     this.out.on('resize', this.onResize);
     this.timer = setInterval(() => {
       this.frame++;
@@ -207,7 +228,11 @@ export class App {
     const hints = this.quitArmedAt
       ? t.fail('press Ctrl-C again to quit')
       : t.muted(this.build ? 'Esc stops the build' : '/ for commands · Ctrl-C quits');
-    const left = this.flash || this.footer;
+    const left = this.scroll
+      ? t.info(
+          `↑ scrolled up ${this.scroll} line${this.scroll === 1 ? '' : 's'} · PgDn or Esc to return`,
+        )
+      : this.flash || this.footer;
     const w = this.w();
     const gap = Math.max(1, w - 2 - width(left) - width(hints));
     return [`  ${truncate(left, w - width(hints) - 4)}${' '.repeat(gap)}${hints}`];
@@ -215,21 +240,41 @@ export class App {
 
   private draw(): void {
     if (this.quitArmedAt && Date.now() - this.quitArmedAt > 2000) this.quitArmedAt = 0;
-    const act = this.activityLines();
-    this.live.render(['', ...act, ...this.inputLines(), ...this.belowLines()]);
+    const rows = this.out.rows || 24;
+    const bottom = ['', ...this.activityLines(), ...this.inputLines(), ...this.belowLines()];
+    const l = layout(this.transcript, bottom, rows, this.scroll);
+    this.scroll = l.scroll;
+    const w = this.w();
+    const frame = l.frame.map((x) => truncate(x, w));
+    this.out.write(diffFrame(this.prevFrame, frame, rows));
+    this.prevFrame = frame;
   }
 
-  /** Print lines above the live area; they stay in the scrollback. */
+  /** Add lines to the transcript. While scrolled up, the view stays where it is. */
   private print(lines: string[]): void {
     if (!lines.length) return;
-    this.live.clear();
     const w = this.w();
-    this.out.write(`${lines.map((l) => truncate(l, w)).join('\n')}\n`);
+    const add = lines.map((l) => truncate(l.replace(/\r/g, ''), w));
+    this.transcript.push(...add);
+    if (this.scroll > 0) this.scroll += add.length;
+    if (this.transcript.length > 5000) this.transcript.splice(0, this.transcript.length - 5000);
     this.draw();
   }
 
+  private scrollBy(n: number): void {
+    this.scroll = Math.max(0, this.scroll + n);
+    this.draw();
+  }
+
+  private readonly onData = (d: Buffer) => {
+    const { rest, wheel } = parseMouse(d.toString('utf8'));
+    if (wheel) this.scrollBy(-wheel * 3);
+    if (rest) this.keys.write(rest);
+  };
+
   private readonly onResize = () => {
-    this.live.clear();
+    this.prevFrame = [];
+    this.out.write('\x1b[2J');
     this.draw();
   };
 
@@ -281,11 +326,22 @@ export class App {
 
   private readonly onKey = (str: string | undefined, key: Key = {}) => {
     const items = this.menu();
+    if (key.name === 'paste-start') return void (this.pasting = true);
+    if (key.name === 'paste-end') return void (this.pasting = false);
+    // A pasted newline is a space: a paste never submits by itself.
+    if (this.pasting && (key.name === 'return' || key.name === 'enter')) key = { name: 'space' };
+    if (this.pasting && key.name === 'space') str = ' ';
+    const page = Math.max(1, (this.out.rows || 24) - 8);
+    if (key.name === 'pageup') return this.scrollBy(page);
+    if (key.name === 'pagedown') return this.scrollBy(-page);
+    if (key.shift && key.name === 'up') return this.scrollBy(1);
+    if (key.shift && key.name === 'down') return this.scrollBy(-1);
     if (key.ctrl && key.name === 'c') return this.ctrlC();
     if (key.ctrl && key.name === 'd' && !this.line.value) return void this.quit();
     if (key.ctrl && key.name === 'l') return this.clearScreen();
     if (key.name === 'escape') {
       if (items.length) this.line = EMPTY;
+      else if (this.scroll) this.scroll = 0;
       else if (this.build) this.stopBuild(false);
       return this.draw();
     }
@@ -414,12 +470,13 @@ export class App {
       '',
       `  ${t.muted('Type a plain sentence to plan it. Tab completes a command, ↑ ↓ move through history,')}`,
       `  ${t.muted('Esc stops the build after its current step, Ctrl-C stops it now, Ctrl-L clears.')}`,
+      `  ${t.muted('Scroll with the mouse wheel or PgUp/PgDn; Esc jumps back down. To select text, hold Shift.')}`,
     ]);
   }
 
   private clearScreen(): void {
-    this.live.clear();
-    this.out.write('\x1b[2J\x1b[3J\x1b[H');
+    this.transcript = [];
+    this.scroll = 0;
     this.print(this.header());
   }
 
@@ -598,10 +655,11 @@ export class App {
   private async quit(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     if (this.refreshTimer) clearInterval(this.refreshTimer);
-    process.stdin.off('keypress', this.onKey);
+    process.stdin.off('data', this.onData);
+    this.keys.off('keypress', this.onKey);
     this.out.off('resize', this.onResize);
-    this.live.clear();
-    this.live.done();
+    this.restore();
+    process.off('exit', this.restore);
     if (process.stdin.isTTY) process.stdin.setRawMode(false);
     process.stdin.pause();
     const kids = [this.job?.child, this.build].filter((c): c is ChildProcess => !!c);

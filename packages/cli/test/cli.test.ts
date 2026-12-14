@@ -222,6 +222,13 @@ describe('plan, start, stop in a real repo', () => {
     '>>>>>>> END',
   ].join('\n');
 
+  const SCOPE = JSON.stringify({
+    in_scope: ['Create a note', 'List notes'],
+    deferred: ['Sharing links'],
+    never: ['Real-time collaboration'],
+    questions: [{ q: 'Should notes support Markdown?', default: 'plain text' }],
+  });
+
   const fakeFetch = (text: string) =>
     (async () =>
       new Response(
@@ -248,6 +255,7 @@ describe('plan, start, stop in a real repo', () => {
       yes: true,
       fetchImpl: fakeFetch(PLAN),
       now: Date.parse('2026-12-13T16:00:00Z'),
+      sleep: async () => undefined,
     });
     const state = join(dir, '.simmer/state');
     const stories = Stories.parse(JSON.parse(readFileSync(join(state, 'stories.json'), 'utf8')));
@@ -274,6 +282,32 @@ describe('plan, start, stop in a real repo', () => {
     expect(st.kill_switch).toMatchObject({ stopped: true, reason: 'going on holiday' });
   }, 60_000);
 
+  it('asks the model for the scope and its questions, and sends the answers to the planner', async () => {
+    const dir = tempRepo();
+    runInit({ cwd: dir, visibility: 'public', timezone: 'UTC' });
+    vi.stubEnv('GROQ_API_KEY', 'gsk_test_only_not_a_real_key_000000');
+    const bodies: string[] = [];
+    const answers = [SCOPE, PLAN];
+    const f = (async (_u: unknown, init: { body: string }) => {
+      bodies.push(init.body);
+      return fakeFetch(answers[bodies.length - 1]!)('http://x');
+    }) as unknown as typeof fetch;
+    await runPlanCommand('a small notes API', {
+      cwd: dir,
+      yes: true,
+      answer: ['yes, Markdown'],
+      fetchImpl: f,
+      sleep: async () => undefined,
+      now: Date.parse('2026-12-13T16:00:00Z'),
+    });
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).toContain('<request>');
+    expect(bodies[1]).toContain('Should notes support Markdown? yes, Markdown');
+    expect(bodies[1]).toContain('Sharing links');
+    expect(bodies[1]).toContain('Real-time collaboration');
+    expect(bodies[1]).not.toContain('Seed data');
+  }, 60_000);
+
   it('plans from RECIPE.md: its examples reach the planner, its house rules land in guide.md', async () => {
     const dir = tempRepo();
     runInit({ cwd: dir, visibility: 'public', timezone: 'UTC' });
@@ -289,6 +323,7 @@ describe('plan, start, stop in a real repo', () => {
       yes: true,
       fetchImpl: spy,
       now: Date.parse('2026-12-13T16:00:00Z'),
+      sleep: async () => undefined,
     });
     expect(sent).toContain('Check-ins on three consecutive local days');
     expect(sent).toContain('Accounts or login');
@@ -322,7 +357,7 @@ describe('plan, start, stop in a real repo', () => {
     runInit({ cwd: dir, visibility: 'public', timezone: 'UTC' });
     vi.stubEnv('GROQ_API_KEY', 'gsk_test_only_not_a_real_key_000000');
     const bodies: string[] = [];
-    const answers = ['```json\n{"spec": "a notes api with tests and more"}\n```', PLAN];
+    const answers = [SCOPE, '```json\n{"spec": "a notes api with tests and more"}\n```', PLAN];
     const f = (async (_u: unknown, init: { body: string }) => {
       bodies.push(init.body);
       return fakeFetch(answers[bodies.length - 1]!)('http://x');
@@ -335,9 +370,9 @@ describe('plan, start, stop in a real repo', () => {
       sleep: async (ms) => void slept.push(ms),
       now: Date.parse('2026-12-13T16:00:00Z'),
     });
-    expect(bodies).toHaveLength(2);
-    expect(bodies[1]).toContain('That answer cannot be used');
-    expect(bodies[1]).toMatch(/stories/);
+    expect(bodies).toHaveLength(3);
+    expect(bodies[2]).toContain('That answer cannot be used');
+    expect(bodies[2]).toMatch(/stories/);
     expect(readFileSync(join(dir, '.simmer/state/stories.json'), 'utf8')).toContain('S02');
   }, 60_000);
 
@@ -352,7 +387,7 @@ describe('plan, start, stop in a real repo', () => {
     const fixed =
       "NEW FILE: tests/acceptance/notes.test.ts\n<<<<<<< CONTENT\nimport { test, expect } from 'vitest';\nimport { createNote } from '../../src/notes';\ntest('creates', () => expect(createNote('b').text).toBe('b'));\n>>>>>>> END";
     const bodies: string[] = [];
-    const answers = [bad, fixed];
+    const answers = [SCOPE, bad, fixed];
     const f = (async (_u: unknown, init: { body: string }) => {
       bodies.push(init.body);
       return fakeFetch(answers[bodies.length - 1]!)('http://x');
@@ -364,8 +399,8 @@ describe('plan, start, stop in a real repo', () => {
       sleep: async () => undefined,
       now: Date.parse('2026-12-13T16:00:00Z'),
     });
-    expect(bodies).toHaveLength(2);
-    const second = JSON.parse(bodies[1]!) as {
+    expect(bodies).toHaveLength(3);
+    const second = JSON.parse(bodies[2]!) as {
       max_tokens: number;
       messages: { content: string }[];
     };

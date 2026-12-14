@@ -128,3 +128,11 @@ A plan whose only problems are in individual test files (blocked content, a test
 ## 2026-12-14: gpt-oss quirks handled in code, not only in prompts
 
 Live ticks showed gpt-oss answering in OpenAI's `apply_patch` format, sometimes as a tool call that Groq returns as HTTP 400 `tool_use_failed`, and spending a whole small output budget on reasoning. The edit parser accepts the apply_patch format under the same path rules; the proxy recovers a patch from a tool call; the registry sets `reasoning_effort: low` through an allowlisted `request_params` field (a user registry cannot add tools or change the model through it).
+
+## 2026-12-14: the model writes the scoping questions
+
+The three questions before a plan were a fixed list (stack, seed data, billing). For "a cookie clicker game" none of them mattered. `plan` now makes one short call first (`buildScopingPrompt`, at most 900 output tokens) that returns the in-scope, deferred and never-built lists and up to three questions with defaults, for this request. The answer is untrusted: it is validated with zod, stripped of escape and control characters before it reaches a terminal, and capped in length and count. The guarded never-built lines (live payments, brand names) are always added. If the call fails, the old template is used with no questions. A recipe skips the call: it already says what to build. Because the scoping call uses part of a per-minute token window (Groq: 8K TPM), the planner now waits up to two minutes for a refill instead of failing.
+
+## 2026-12-14: the app takes the whole window
+
+The first version of the app drew at the bottom of the normal screen, so scrolling the terminal left the app. It now uses the alternate screen (as Claude Code, vim and less do), keeps its own history and scrolls it with the mouse wheel (SGR mouse reports) or PgUp/PgDn. Mouse reporting means plain drag no longer selects text; Shift+drag does, in common terminals. Leaving, or any exit or SIGTERM/SIGHUP, restores the screen.

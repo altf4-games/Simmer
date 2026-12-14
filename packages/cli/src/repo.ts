@@ -60,13 +60,45 @@ export function ensureWorktrees(root: string, opts: { create: boolean }): RepoPa
       throw new CliError(
         `branch ${branch} does not exist yet. Run \`${BRAND.bin} init\` and \`${BRAND.bin} plan\` first.`,
       );
-    else if (branch === BRAND.stateBranch) {
+    else if (!hasRef(root, 'HEAD')) {
+      // A brand-new repository has no commit to branch from. Start both Simmer branches from one
+      // empty commit of their own; the user's branch is not touched.
+      git(root, ['branch', branch, emptyRootCommit(root)]);
+      git(root, ['worktree', 'add', '-q', dir, branch]);
+    } else if (branch === BRAND.stateBranch) {
       git(root, ['worktree', 'add', '-q', '--detach', dir]);
       git(dir, ['checkout', '-q', '--orphan', branch]);
       git(dir, ['rm', '-rqf', '.'], { allowFail: true });
     } else git(root, ['worktree', 'add', '-q', '-b', branch, dir]);
   }
   return p;
+}
+
+/** An empty commit (no parent, empty tree), made once and reused for both branches. */
+function emptyRootCommit(root: string): string {
+  const existing = git(
+    root,
+    ['rev-parse', '--verify', '--quiet', `refs/heads/${BRAND.stateBranch}`],
+    {
+      allowFail: true,
+    },
+  );
+  if (existing) return existing;
+  const tree = git(root, ['hash-object', '-t', 'tree', '--stdin'], { input: '' });
+  return git(
+    root,
+    [
+      '-c',
+      `user.name=${git(root, ['config', 'user.name'], { allowFail: true }) || BRAND.name}`,
+      '-c',
+      `user.email=${git(root, ['config', 'user.email'], { allowFail: true }) || 'noreply@localhost'}`,
+      'commit-tree',
+      tree,
+      '-m',
+      `${BRAND.bin}: start`,
+    ],
+    {},
+  );
 }
 
 /** owner/name from the origin remote, when it is a GitHub URL. */

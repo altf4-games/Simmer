@@ -85,3 +85,42 @@ describe('run --local --events', () => {
     expect(parseEvent('{"ev":"result"}')).toBeNull();
   });
 });
+
+import { diffFrame, layout, parseMouse } from '../src/tui/screen.ts';
+
+describe('full-window screen', () => {
+  it('puts a short transcript at the top with the input right under it', () => {
+    const l = layout(['a', 'b'], ['', 'box'], 10, 0);
+    expect(l.frame).toEqual(['a', 'b', '', 'box']);
+  });
+
+  it('pins the input to the bottom and scrolls the transcript within the window', () => {
+    const t = Array.from({ length: 50 }, (_, i) => `line ${i}`);
+    expect(layout(t, ['box'], 5, 0).frame).toEqual([
+      'line 46',
+      'line 47',
+      'line 48',
+      'line 49',
+      'box',
+    ]);
+    const up = layout(t, ['box'], 5, 10);
+    expect(up.frame[0]).toBe('line 36');
+    expect(up.below).toBe(10);
+    // Cannot scroll past the top.
+    expect(layout(t, ['box'], 5, 999).scroll).toBe(46);
+  });
+
+  it('rewrites only the rows that changed', () => {
+    const out = diffFrame(['a', 'b', 'c'], ['a', 'B', 'c'], 3);
+    expect(out).toBe('\x1b[2;1H\x1b[2KB');
+    expect(diffFrame([], ['x'], 2)).toBe('\x1b[1;1H\x1b[2Kx\x1b[2;1H\x1b[2K');
+  });
+
+  it('takes wheel reports out of the input and counts them', () => {
+    expect(parseMouse('\x1b[<64;10;5M\x1b[<64;10;5Mab\x1b[<65;1;1M')).toEqual({
+      rest: 'ab',
+      wheel: -1,
+    });
+    expect(parseMouse('\x1b[<0;3;4M')).toEqual({ rest: '', wheel: 0 });
+  });
+});
