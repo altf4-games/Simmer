@@ -90,7 +90,14 @@ export function parseEvent(line: string): RunEvent | null {
   }
 }
 
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** Sleep, but wake early when a stop is asked for (`simmer stop`, or Esc in the app). */
+export async function sleepUnlessStopped(ms: number, root: string, step = 1000): Promise<void> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (existsSync(stopFile(root))) return;
+    await new Promise<void>((r) => setTimeout(r, Math.min(step, end - Date.now())));
+  }
+}
 
 /**
  * `simmer run --local`: the same five stages as the Actions tick, run in sequence on this machine.
@@ -197,7 +204,7 @@ async function loop(
     // A per-minute window refills in seconds: wait it out even with --no-wait.
     if (d.kind === 'sleep' && d.until && (!opts.noWait || waitMs <= 5 * 60_000)) {
       const ms = Math.max(5_000, waitMs + 1_000);
-      await view.wait(Date.now() + ms, waitReason(d.reason), sleep);
+      await view.wait(Date.now() + ms, waitReason(d.reason), (t) => sleepUnlessStopped(t, root));
       continue;
     }
     view.close();

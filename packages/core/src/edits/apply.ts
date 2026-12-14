@@ -49,6 +49,14 @@ export function applyEdits(edits: Edit[], read: ReadFile, policy: PathPolicy = {
         changes.set(e.path, ensureNewline(e.replace));
         continue;
       }
+      // Weak models "edit" files that do not exist yet, searching for content they imagine. The
+      // replacement is what they meant the file to be: create it from that. (Seen live: two of
+      // three attempts on a fresh repo's skeleton story were rejected for this alone.) The path
+      // rules above still apply, and the tests judge the result.
+      if (e.replace.trim() !== '') {
+        changes.set(e.path, ensureNewline(e.replace));
+        continue;
+      }
       errors.push(`FILE ${e.path}: does not exist (use NEW FILE to create it)`);
       continue;
     }

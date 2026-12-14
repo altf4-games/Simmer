@@ -75,7 +75,11 @@ export function decideTick(input: TickInput): TickDecision {
   const { state, stories, config, now } = input;
   if (state.kill_switch.stopped)
     return { kind: 'stopped', reason: state.kill_switch.reason ?? 'stopped by the user' };
-  if (state.next_wake && Date.parse(state.next_wake) > now) {
+  // A wake time set because the queue was blocked is not a quota wait: look at the queue again
+  // (it costs no model call), so a fixed or retried story runs and a still-blocked queue says so
+  // instead of counting down hours as if quota were missing.
+  const blockedWake = /(?:^|: )blocked\b|depends on parked/.test(state.next_wake_reason ?? '');
+  if (state.next_wake && Date.parse(state.next_wake) > now && !blockedWake) {
     return {
       kind: 'sleep',
       until: Date.parse(state.next_wake),

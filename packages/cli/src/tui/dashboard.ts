@@ -233,6 +233,8 @@ export function renderDashboard(t: Theme, m: DashboardModel, w: number): string[
     line = `${glyph(t, 'block')} ${t.bold('Stopped')} ${t.muted(truncate(m.state.kill_switch.reason ?? '', w - 20))}`;
   else if (p.total > 0 && p.pending === 0)
     line = `${glyph(t, 'pass')} ${t.bold('Done')} ${t.muted(`${p.passed} of ${p.total} stories pass`)}`;
+  else if (waking && /(?:^|: )blocked\b|depends on parked/.test(m.state.next_wake_reason ?? ''))
+    line = `${glyph(t, 'block')} ${t.bold('Blocked: needs you')} ${t.muted(truncate((m.state.next_wake_reason ?? '').replace(/^(?:sleeping until \S+: )?(?:blocked: )?/, ''), w - 26))}`;
   else if (waking)
     line = `${glyph(t, 'wait')} ${t.bold('Waiting for quota')} ${t.muted(`until ${clock(waking, tz)} (${relative(waking, m.now)})`)}`;
   else if (running)

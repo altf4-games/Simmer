@@ -136,3 +136,12 @@ The three questions before a plan were a fixed list (stack, seed data, billing).
 ## 2026-12-14: the app takes the whole window
 
 The first version of the app drew at the bottom of the normal screen, so scrolling the terminal left the app. It now uses the alternate screen (as Claude Code, vim and less do), keeps its own history and scrolls it with the mouse wheel (SGR mouse reports) or PgUp/PgDn. Mouse reporting means plain drag no longer selects text; Shift+drag does, in common terminals. Leaving, or any exit or SIGTERM/SIGHUP, restores the screen.
+
+## 2026-12-14: lessons from a fresh-repo game build
+
+A cookie clicker planned in a repository with no commits parked its first story and then sat in a 4-hour "waiting for quota" with most of the quota unused. Four fixes:
+
+- **Untestable frozen test.** The skeleton test ran `npx vite build` and expected "Built in" (Vite prints "built in"). The planner prompt now says tests import code and never run builds, dev servers, npx or the test runner, and the test lint rejects tests that do, so the planner rewrites them.
+- **Edits to files that do not exist yet.** Two of three attempts were rejected because the model used a SEARCH/REPLACE edit on `package.json` in an empty repository. A replace edit on a missing file now creates the file from the replacement; path rules still apply and the tests judge the result.
+- **A blocked queue shown as a quota wait.** Publish stores a 6-hour wake time for a blocked queue so scheduled runs stay cheap. The tick now ignores a wake time whose reason is a blocked queue and looks at the queue again (no model call), and the dashboard says "Blocked: needs you".
+- **Stop during a long wait.** A local quota wait now ends early when a stop is asked for.

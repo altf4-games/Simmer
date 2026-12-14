@@ -85,6 +85,17 @@ describe('decideTick', () => {
     ...over,
   });
 
+  it('a wake time set by a blocked queue is not a quota wait: the queue is looked at again', () => {
+    const base = { ...emptyState(), next_wake: new Date(T0 + 4 * 3600_000).toISOString() };
+    const blocked = {
+      ...base,
+      next_wake_reason: 'sleeping until x: blocked: S02 depends on parked S01',
+    };
+    const quota = { ...base, next_wake_reason: 'tpm has no headroom until x' };
+    expect(decideTick(input({ state: blocked })).kind).not.toBe('sleep');
+    expect(decideTick(input({ state: quota })).kind).toBe('sleep');
+  });
+
   it('kill switch wins', () => {
     const state = {
       ...emptyState(),

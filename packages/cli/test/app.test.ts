@@ -124,3 +124,19 @@ describe('full-window screen', () => {
     expect(parseMouse('\x1b[<0;3;4M')).toEqual({ rest: '', wheel: 0 });
   });
 });
+
+import { mkdirSync as mk, mkdtempSync as mkt, writeFileSync as wf } from 'node:fs';
+import { tmpdir as tmp } from 'node:os';
+import { join as pj } from 'node:path';
+import { sleepUnlessStopped, stopFile } from '../src/commands/run.ts';
+
+describe('waiting for quota', () => {
+  it('ends early when a stop is asked for', async () => {
+    const root = mkt(pj(tmp(), 'simmer-stopwait-'));
+    mk(pj(root, '.simmer'));
+    setTimeout(() => wf(stopFile(root), '1'), 50);
+    const t0 = Date.now();
+    await sleepUnlessStopped(60_000, root, 20);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+});

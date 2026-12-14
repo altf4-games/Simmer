@@ -163,3 +163,40 @@ describe('tests that start the test runner', () => {
     expect(r.problems.join()).not.toMatch(/test runner/);
   });
 });
+
+import { applyEdits } from '../src/edits/apply.ts';
+
+describe('found on a live fresh-repo build', () => {
+  it('flags a frozen test that runs a build tool and matches its output', () => {
+    const src = `import { execSync } from 'node:child_process';
+import { it, expect } from 'vitest';
+it('builds', () => {
+  expect(execSync('npx vite build').toString()).toContain('Built in');
+});`;
+    expect(lintAcceptanceTest('tests/acceptance/s01.test.ts', src).problems.join(' ')).toMatch(
+      /build tool, dev server or npx/,
+    );
+  });
+
+  it('creates a file that a model "edited" before it existed, from the replacement', () => {
+    const r = applyEdits(
+      [
+        {
+          kind: 'replace',
+          path: 'package.json',
+          search: '{\n  "name": "x"\n}',
+          replace: '{\n  "name": "cookie"\n}',
+        },
+      ],
+      () => undefined,
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.changes.get('package.json')).toBe('{\n  "name": "cookie"\n}\n');
+    // Path rules still apply.
+    const bad = applyEdits(
+      [{ kind: 'replace', path: '.github/workflows/x.yml', search: 'a', replace: 'b' }],
+      () => undefined,
+    );
+    expect(bad.changes.size).toBe(0);
+  });
+});

@@ -25,6 +25,12 @@ const ANY_EXPECT = /\b(?:expect|assert(?:\.\w+)?)\s*\(/g;
 const RUNS_TESTS =
   /\b(?:exec|execSync|execFile|execFileSync|spawn|spawnSync|execa)\s*\(\s*[`'"](?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test\b|\b(?:exec|execSync|execFile|execFileSync|spawn|spawnSync|execa)\s*\(\s*[`'"](?:npx\s+|pnpm\s+(?:exec\s+)?)?(?:vitest|jest)\b/;
 
+// Builds, dev servers and package runners inside a test: slow, need tools that may not be
+// installed, and match on output text that changes between versions. (Seen live: a skeleton test
+// ran `npx vite build` and expected "Built in"; Vite prints "built in". No model could pass it.)
+const RUNS_TOOLS =
+  /\b(?:exec|execSync|execFile|execFileSync|spawn|spawnSync|execa)\s*\(\s*[`'"](?:npx|pnpm\s+(?:exec|dlx)|yarn\s+dlx|bunx|npm\s+(?:run\s+)?(?:build|dev|start)|vite|tsc|webpack|next|astro)\b/;
+
 export function lintAcceptanceTest(
   path: string,
   source: string,
@@ -55,6 +61,10 @@ export function lintAcceptanceTest(
   if (RUNS_TESTS.test(src))
     problems.push(
       `${name} runs the test runner itself (npm test, vitest, ...); that starts this test again without end. Check the config files instead`,
+    );
+  else if (RUNS_TOOLS.test(src))
+    problems.push(
+      `${name} runs a build tool, dev server or npx inside a test; that is slow, needs tools that may not be installed, and depends on their output text. Import the code and check it, or check the config files`,
     );
   if (
     /\b(?:Date\.now|new Date)\s*\(\s*\)|Math\.random\s*\(/.test(src) &&
