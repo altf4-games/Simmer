@@ -72,8 +72,8 @@ Two live planner calls on Groq's free tier worked end to end and led to three fi
 
 In rough order:
 
-1. **Fix GitHub Actions billing** on the account, then run `phase0-docker` and `phase0-chain` from the Actions tab. They check the two biggest assumptions: that `docker --network none` isolates tests on hosted runners, and that a self-dispatch chain keeps going.
-2. **Re-enable CI on push** in `.github/workflows/ci.yml` (it is `workflow_dispatch` only because of billing).
+1. ~~Fix GitHub Actions billing~~ **Done 2026-12-14**: the repo is public, so hosted Linux runners are free. `phase0-docker` and `phase0-chain` both passed on the first try; results in `docs/verified-facts.md`.
+2. ~~Re-enable CI on push~~ **Done 2026-12-14.**
 3. **Publish the CLI to npm** before any repo can run a tick: generated workflows call `npx simmer-cli@0.1.0`. From `packages/cli`: `pnpm publish --access public`. Check the name first: `simmer-cli` was free on 2026-12-13.
 4. ~~Deploy the landing site~~ **Done 2026-12-14**: https://simmer-cli.vercel.app (also simmer-sable.vercel.app; Vercel project `simmer`, root directory `site`). simmer-app.com and simmer-app.vercel.app are taken; simmer-app.dev was free. It was deployed from the built `site/dist` with the headers from `site/vercel.json`, not from the repo, so local files such as `.env` are never uploaded. To redeploy: build the site, copy `site/dist` into an empty folder with a static `vercel.json` (same headers, no build step) and run `vercel deploy --prod` there.
 5. ~~Deploy the relay~~ **Skipped for now** (decided 2026-12-14): Discord notifications are enough. Set `SIMMER_DISCORD_WEBHOOK` as a repo secret.

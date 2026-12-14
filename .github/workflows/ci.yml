@@ -1,10 +1,9 @@
 name: ci
 
-# Push and pull_request triggers are paused: GitHub refuses to start jobs on this repo until the
-# account's Actions billing / spending limit is fixed (2026-12-13). Restore them afterwards:
-#   push: { branches: [main] }
-#   pull_request:
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:

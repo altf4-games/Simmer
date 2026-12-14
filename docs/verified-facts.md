@@ -59,15 +59,15 @@ is re-learned at runtime from headers and 429s; the registry values are only sta
 
 ## GitHub
 
-| Fact                                                                    | Value                         | Confidence                                          | Check |
-| ----------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------- | ----- |
-| `docker run --network none` works on hosted Ubuntu runners              | unknown                       | `.github/workflows/phase0-docker.yml`               |
-| `workflow_dispatch` via `GITHUB_TOKEN` starts a new run (unlike pushes) | medium                        | `.github/workflows/phase0-chain.yml` (5-tick chain) |
-| Cron is best-effort; minimum 5 minutes; delays and drops happen         | medium                        | three wake-up layers; documented                    |
-| Schedules auto-disable after 60 days of inactivity (public repos)       | medium; private repos unknown | `doctor` warning                                    |
-| Private repo Free plan: ~2,000 Linux minutes/month                      | medium                        | `init` prints the estimate                          |
-| Default setting for "Allow GitHub Actions to create pull requests"      | unknown                       | `doctor` reads the repo setting via API             |
-| Self-hosted runner per-minute charge                                    | announced then postponed; low | recheck changelog per release                       |
+| Fact                                                                    | Value                                                                                                                                                                                                         | Confidence                                          | Check |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ----- |
+| `docker run --network none` works on hosted Ubuntu runners              | **yes**, verified 2026-12-14 on ubuntu-latest (Ubuntu 26.04, image 20261129.15): DNS fails with EAI_AGAIN, read-only root with tmpfs, clean env, pids cap stops a fork, timeout kills a hang; run 49218660043 | `.github/workflows/phase0-docker.yml`               |
+| `workflow_dispatch` via `GITHUB_TOKEN` starts a new run (unlike pushes) | **yes**, verified 2026-12-14: a 5-tick self-dispatch chain completed, about 7 s between ticks (public repo)                                                                                                   | `.github/workflows/phase0-chain.yml` (5-tick chain) |
+| Cron is best-effort; minimum 5 minutes; delays and drops happen         | medium                                                                                                                                                                                                        | three wake-up layers; documented                    |
+| Schedules auto-disable after 60 days of inactivity (public repos)       | medium; private repos unknown                                                                                                                                                                                 | `doctor` warning                                    |
+| Private repo Free plan: ~2,000 Linux minutes/month                      | medium                                                                                                                                                                                                        | `init` prints the estimate                          |
+| Default setting for "Allow GitHub Actions to create pull requests"      | unknown                                                                                                                                                                                                       | `doctor` reads the repo setting via API             |
+| Self-hosted runner per-minute charge                                    | announced then postponed; low                                                                                                                                                                                 | recheck changelog per release                       |
 
 ## Web push
 
