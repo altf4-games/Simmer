@@ -17,12 +17,28 @@ export interface SandboxSpec {
   cpus?: number;
   memoryMb?: number;
   pids?: number;
+  /** Host user to run as; defaults to the current process's. */
+  user?: { uid: number; gid: number };
 }
 
 /** Writable cache folders inside the otherwise read-only node_modules (created by prepare). */
 export const CACHE_DIRS = ['node_modules/.vite', 'node_modules/.cache'];
 export function cacheDirs(workspace: string): string[] {
   return CACHE_DIRS.filter((d) => existsSync(join(workspace, d)));
+}
+
+/**
+ * The container runs as the user that owns the workspace copy, so tests can write their results
+ * there: 1001 on GitHub's hosted runners, often 1000 on a laptop. Never as root: a host running
+ * as root gets 1000:1000 instead (the workspace is then made writable for it before the run).
+ */
+export function containerUser(
+  host: { uid: number; gid: number } = {
+    uid: process.getuid?.() ?? 1000,
+    gid: process.getgid?.() ?? 1000,
+  },
+): string {
+  return host.uid === 0 ? '1000:1000' : `${host.uid}:${host.gid}`;
 }
 
 export function dockerArgs(s: SandboxSpec): string[] {
@@ -45,7 +61,7 @@ export function dockerArgs(s: SandboxSpec): string[] {
     '--tmpfs',
     '/tmp:rw,size=256m',
     '--user',
-    '1000:1000',
+    containerUser(s.user ?? undefined),
     // The workspace is a disposable copy: writable for test output and caches.
     '-v',
     `${s.workspace}:/work:rw`,
@@ -201,6 +217,10 @@ export function runSandboxed(
   env: NodeJS.ProcessEnv = process.env,
 ): SandboxResult {
   if (dockerAvailable()) {
+    // As root on the host, the container still runs as 1000: let it write the disposable copy.
+    if ((s.user?.uid ?? process.getuid?.()) === 0) {
+      spawnSync('chmod', ['-R', 'a+rwX', s.workspace], { stdio: 'ignore' });
+    }
     const r = spawnSync('docker', dockerArgs(s), {
       encoding: 'utf8',
       timeout: timeoutMs,
