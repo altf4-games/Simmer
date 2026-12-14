@@ -10,7 +10,7 @@ import { CliError, hint, info, ok } from '../ui.ts';
 import { VERSION } from '../version.ts';
 import { currentEstimate, openWorkspace, providerKeys } from './control.ts';
 
-function model(root: string, ws: Workspace, now: number, keys: string[]): DashboardModel {
+export function model(root: string, ws: Workspace, now: number, keys: string[]): DashboardModel {
   let e: Estimate | null = null;
   if (ws.stories) {
     try {

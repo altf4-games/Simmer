@@ -14,9 +14,24 @@ It is for side projects, portfolios and hackathon scaffolds: greenfield code wit
 
 > **Status: early.** The core (ledger, estimator, loop, guards, CLI, relay) is built and tested against recorded fixtures, and real builds have run on a laptop with only a free Groq key (see [What the first real runs showed](#what-the-first-real-runs-showed)). It has not yet completed an overnight run on GitHub's hosted runners; the Phase 0 checks in `.github/workflows/phase0-*.yml` still need to run. Treat every number here as a starting guess until the benchmark exists.
 
-## How a night goes
+## Try it on your machine
 
-Run `simmer` in a repository and it tells you the next step:
+Run `npx simmer-cli` inside any git repository. It opens an app you stay in, like Claude Code: output scrolls above, and you type at the bottom.
+
+<p align="center"><img src="docs/screenshots/app-build.png" alt="The Simmer app: a header box, the commands typed so far, a live line saying S02 is being checked, the input box, and a status line with 1 of 5 stories passed" width="760"></p>
+
+- Type what you want built in plain words: _a CLI that converts CSV files to JSON_. Simmer scopes it, asks at most three questions (answer in the same box, or press Enter to skip) and writes stories with frozen tests.
+- `/start` approves the plan. `/run` builds it here, one story at a time; the live line shows the story, the model and the stage, and counts down while a rate limit refills.
+- Esc stops the build after the current step; Ctrl-C stops it at once. Nothing keeps running after you leave.
+- Type `/` for every command: `/status`, `/story S03`, `/log`, `/eta`, `/retry S03`, `/skip S03`, `/recipe`, `/doctor`. Tab completes, ↑ and ↓ go through what you typed before.
+
+<p align="center"><img src="docs/screenshots/app-commands.png" alt="The command menu that opens when you type a slash: run, stop, plan, start, status, story, log and eta, each with a one-line description" width="760"></p>
+
+Keys come from your shell or a `.env` file in the repo (add `.env` to `.gitignore`). A free Groq key is enough to start: [console.groq.com](https://console.groq.com).
+
+## How a night goes on GitHub
+
+The same build can run overnight on GitHub Actions in your own repository instead, waking itself up when quota comes back. Outside a terminal, `simmer` prints the next step:
 
 <p align="center"><img src="docs/screenshots/welcome.png" alt="The getting-started box: cd into your repo (done), simmer init (next), simmer plan, simmer start" width="620"></p>
 
@@ -54,7 +69,8 @@ Keep it short and write it yourself. Context files written by a model tend to ma
 ## Watching it
 
 ```sh
-simmer                 # the dashboard when a build exists, a getting-started guide when not
+simmer                 # the app in a terminal; the dashboard or a getting-started guide otherwise
+simmer status          # the dashboard, printed once
 simmer watch           # the same dashboard, live (q quits, r refreshes, l prints the recent log)
 simmer log -n 30       # what happened, newest last; --json for scripts
 simmer story S04       # one story: its tests, every attempt, the last failure

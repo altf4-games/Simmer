@@ -340,7 +340,7 @@ export function renderDashboard(t: Theme, m: DashboardModel, w: number): string[
     out.push('');
   }
 
-  const notes = m.state.notes.filter((n) => n.level !== 'info').slice(-4);
+  const notes = latestNotes(m.state.notes.filter((n) => n.level !== 'info')).slice(-4);
   if (notes.length) {
     out.push(rule(t, 'Needs you', w));
     for (const n of notes)
@@ -360,6 +360,23 @@ export function renderDashboard(t: Theme, m: DashboardModel, w: number): string[
     );
   // A dashboard line must never wrap: wrapping breaks live redraws and column alignment.
   return out.map((l) => truncate(l, w));
+}
+
+/**
+ * One line per thing that needs you: the same text once, and only the newest note about a story,
+ * so a story retried and parked again is not listed twice.
+ */
+export function latestNotes<N extends { text: string }>(notes: N[]): N[] {
+  const seen = new Set<string>();
+  const out: N[] = [];
+  for (let i = notes.length - 1; i >= 0; i--) {
+    const n = notes[i]!;
+    const key = /^(S\d+[a-z]?)\b/.exec(n.text)?.[1] ?? n.text;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.unshift(n);
+  }
+  return out;
 }
 
 function count(n: number): string {

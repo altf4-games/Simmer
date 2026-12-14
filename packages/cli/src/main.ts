@@ -15,6 +15,7 @@ import { runInit } from './commands/init.ts';
 import { runPlanCommand } from './commands/plan.ts';
 import { RECIPE_HELP, runRecipe } from './commands/recipe.ts';
 import { runLocal } from './commands/run.ts';
+import { App, canRunApp } from './tui/app.ts';
 import { c, CliError, hint } from './ui.ts';
 import { VERSION } from './version.ts';
 
@@ -26,7 +27,10 @@ export function buildProgram(): Command {
       `${BRAND.pitch}\n\nRuns in your own GitHub repo, with your own keys. Free tiers by default.`,
     )
     .showHelpAfterError()
-    .action(() => runWelcome());
+    .action(async () => {
+      if (canRunApp()) await new App().run();
+      else runWelcome();
+    });
 
   program
     .command('init')
@@ -160,8 +164,9 @@ export function buildProgram(): Command {
     .requiredOption('--local', 'confirm: run here, with keys from the shell or .env')
     .option('--max-ticks <n>', 'stop after n ticks', (v) => Number.parseInt(v, 10))
     .option('--no-wait', 'exit instead of sleeping until a quota reset')
-    .action((o: { maxTicks?: number; wait: boolean }) =>
-      runLocal({ maxTicks: o.maxTicks, noWait: !o.wait }),
+    .addOption(new Option('--events', 'stream JSON events (used by the app)').hideHelp())
+    .action((o: { maxTicks?: number; wait: boolean; events?: boolean }) =>
+      runLocal({ maxTicks: o.maxTicks, noWait: !o.wait, events: o.events }),
     );
 
   const registry = program.command('registry').description('the built-in provider registry');

@@ -22,6 +22,72 @@ export interface LocalRunOptions {
   maxTicks?: number;
   /** Exit instead of sleeping when every provider is exhausted. */
   noWait?: boolean;
+  /** Print one JSON event per line instead of drawing (for the interactive app). */
+  events?: boolean;
+}
+
+/** What the loop reports as it goes: drawn by TickView, or streamed as JSON by EventView. */
+export interface RunView {
+  attempt(
+    story: string,
+    title: string,
+    model: string,
+    rung: string,
+    tick: number,
+  ): (stage: string) => void;
+  result(summary: string, startedAt: number, model?: string): void;
+  wait(until: number, reason: string, sleep: (ms: number) => Promise<void>): Promise<void>;
+  close(): void;
+}
+
+/** One line of `run --local --events` output. */
+export type RunEvent =
+  | {
+      ev: 'attempt';
+      story: string;
+      title: string;
+      model: string;
+      rung: string;
+      tick: number;
+      at: number;
+    }
+  | { ev: 'stage'; stage: string; at: number }
+  | { ev: 'result'; summary: string; startedAt: number; model?: string; at: number }
+  | { ev: 'wait'; until: number; reason: string; at: number }
+  | { ev: 'waited'; from: number; until: number; reason: string; at: number };
+
+export const EVENT_MARK = '\u0000simmer:';
+
+/** Streams the loop as JSON lines, each prefixed with a mark that ordinary output never has. */
+export class EventView implements RunView {
+  private readonly emit: (e: RunEvent) => void;
+  constructor(write: (line: string) => void = (l) => process.stdout.write(`${l}\n`)) {
+    this.emit = (e) => write(`${EVENT_MARK}${JSON.stringify(e)}`);
+  }
+  attempt(story: string, title: string, model: string, rung: string, tick: number) {
+    this.emit({ ev: 'attempt', story, title, model, rung, tick, at: Date.now() });
+    return (stage: string) => this.emit({ ev: 'stage', stage, at: Date.now() });
+  }
+  result(summary: string, startedAt: number, model?: string): void {
+    this.emit({ ev: 'result', summary, startedAt, ...(model ? { model } : {}), at: Date.now() });
+  }
+  async wait(until: number, reason: string, sleep: (ms: number) => Promise<void>): Promise<void> {
+    const from = Date.now();
+    this.emit({ ev: 'wait', until, reason, at: from });
+    await sleep(Math.max(0, until - from));
+    this.emit({ ev: 'waited', from, until, reason, at: Date.now() });
+  }
+  close(): void {}
+}
+
+/** Parse one output line of `run --local --events`; null for ordinary text. */
+export function parseEvent(line: string): RunEvent | null {
+  if (!line.startsWith(EVENT_MARK)) return null;
+  try {
+    return JSON.parse(line.slice(EVENT_MARK.length)) as RunEvent;
+  } catch {
+    return null;
+  }
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -36,8 +102,8 @@ export async function runLocal(opts: LocalRunOptions): Promise<void> {
   loadDotEnv(root);
   const p = ensureWorktrees(root, { create: false });
   const tz = loadWorkspace(root, p.state, SHIPPED_REGISTRY).config.schedule.timezone;
-  const view = new TickView(theme(), tz);
-  restoreCursorOnExit();
+  const view: RunView = opts.events ? new EventView() : new TickView(theme(), tz);
+  if (!opts.events) restoreCursorOnExit();
   try {
     await loop(opts, root, p, view, tz);
   } finally {
@@ -49,7 +115,7 @@ async function loop(
   opts: LocalRunOptions,
   root: string,
   p: ReturnType<typeof ensureWorktrees>,
-  view: TickView,
+  view: RunView,
   tz: string,
 ): Promise<void> {
   let ticks = 0;
@@ -165,6 +231,8 @@ function keepRecentRuns(dir: string, keep: number): void {
 /** The line printed when a local run stops for a reason other than quota or being done. */
 export function stopMessage(reason: string): string {
   const r = reason.replace(/^(?:stopped:\s*)+/, '');
+  if (/awaiting approval/.test(r) && process.env[`${BRAND.envPrefix}APP`] === '1')
+    return 'the plan is not approved yet. Type /start, then /run.';
   if (/awaiting approval/.test(r))
     return `the plan is not approved yet. Review it, then run \`${BRAND.bin} start --no-dispatch\` and run again.`;
   return `stopped: ${r}`;

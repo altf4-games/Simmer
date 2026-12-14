@@ -228,3 +228,18 @@ describe('run --local stop line', () => {
     expect(stopMessage('stopped: kill switch')).toBe('stopped: kill switch');
   });
 });
+
+import { latestNotes } from '../src/tui/dashboard.ts';
+
+describe('needs-you notes', () => {
+  it('lists a story once (its newest note) and repeated text once', () => {
+    const n = (text: string) => ({ text });
+    const out = latestNotes([
+      n('S02 parked: the test may be wrong'),
+      n('blocked: S03 depends on parked S02'),
+      n('S02 parked: every rung failed'),
+      n('blocked: S03 depends on parked S02'),
+    ]).map((x) => x.text);
+    expect(out).toEqual(['S02 parked: every rung failed', 'blocked: S03 depends on parked S02']);
+  });
+});
