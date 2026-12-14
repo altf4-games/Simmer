@@ -192,6 +192,15 @@ describe('targeted plan repair', () => {
       '<<<<<<< CONTENT\nnew a\nline 2\n>>>>>>> END\nNEW FILE: tests/acceptance/b.test.ts',
     );
     expect(out).toContain('old b');
-    expect(replaceTestFile(text, 'tests/acceptance/zz.test.ts', 'x')).toBe(text);
+  });
+
+  it('adds a file the plan named but never wrote (a free model stopped after one of five)', () => {
+    const text =
+      'json\nNEW FILE: tests/acceptance/a.test.ts\n<<<<<<< CONTENT\nold a\n>>>>>>> END\n';
+    const out = replaceTestFile(text, 'tests/acceptance/zz.test.ts', 'x\n');
+    expect(out).toContain('old a');
+    expect(out).toMatch(
+      /NEW FILE: tests\/acceptance\/zz\.test\.ts\n<<<<<<< CONTENT\nx\n>>>>>>> END\n$/,
+    );
   });
 });

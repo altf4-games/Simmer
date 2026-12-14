@@ -38,7 +38,7 @@ export function registryWarnings(registry: Registry, opts: StalenessOptions): Re
       out.push({
         provider: p.id,
         level: 'warn',
-        message: `may use your prompts and code for training (${p.data_terms.trains_on_inputs}, ${p.data_terms.confidence} confidence). Private code is routed elsewhere unless you allow it.`,
+        message: `may use your prompts and code for training (${p.data_terms.trains_on_inputs}, ${p.data_terms.confidence} confidence). Used only while privacy.private_code is false (the default).`,
       });
     }
     if (p.trial) {

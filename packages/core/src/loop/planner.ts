@@ -221,7 +221,9 @@ export function replaceTestFile(text: string, path: string, content: string): st
   const re = new RegExp(
     `(NEW FILE:\\s*${esc}\\s*\\n<<<<<<< CONTENT\\n)[\\s\\S]*?(\\n>>>>>>> (?:END|REPLACE))`,
   );
+  // A file the plan named but never wrote is added as a new block (seen live: a free model
+  // planned five stories and wrote one test file).
   return re.test(text)
     ? text.replace(re, (_m, a: string, b: string) => `${a}${content.replace(/\n$/, '')}${b}`)
-    : text;
+    : `${text.replace(/\s*$/, '')}\n\nNEW FILE: ${path}\n<<<<<<< CONTENT\n${content.replace(/\n$/, '')}\n>>>>>>> END\n`;
 }

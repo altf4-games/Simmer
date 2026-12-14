@@ -376,6 +376,34 @@ describe('plan, start, stop in a real repo', () => {
     expect(readFileSync(join(dir, 'simmer-build/state/stories.json'), 'utf8')).toContain('S02');
   }, 60_000);
 
+  it('a plan that stops after one test file gets the missing ones asked for, one each', async () => {
+    const dir = tempRepo();
+    runInit({ cwd: dir, visibility: 'public', timezone: 'UTC' });
+    vi.stubEnv('GROQ_API_KEY', 'gsk_test_only_not_a_real_key_000000');
+    const short = PLAN.split('NEW FILE: tests/acceptance/notes.test.ts')[0]!;
+    const notes =
+      "NEW FILE: tests/acceptance/notes.test.ts\n<<<<<<< CONTENT\nimport { it, expect } from 'vitest';\nimport { create } from '../../src/notes';\nit('creates', () => expect(create('a').text).toBe('a'));\n>>>>>>> END";
+    const bodies: string[] = [];
+    const answers = [SCOPE, short, notes];
+    const f = (async (_u: unknown, init: { body: string }) => {
+      bodies.push(init.body);
+      return fakeFetch(answers[bodies.length - 1]!)('http://x');
+    }) as unknown as typeof fetch;
+    await runPlanCommand('a small notes API', {
+      cwd: dir,
+      yes: true,
+      fetchImpl: f,
+      sleep: async () => {},
+      now: Date.parse('2026-12-13T16:00:00Z'),
+    });
+    expect(bodies).toHaveLength(3);
+    expect(bodies[2]).toContain('did not write it');
+    expect(bodies[2]).toContain('Create note');
+    expect(
+      readFileSync(join(dir, 'simmer-build/work/tests/acceptance/notes.test.ts'), 'utf8'),
+    ).toContain('creates');
+  }, 60_000);
+
   it('a plan with one blocked test file gets just that file rewritten (fits an 8K TPM)', async () => {
     const dir = tempRepo();
     runInit({ cwd: dir, visibility: 'public', timezone: 'UTC' });

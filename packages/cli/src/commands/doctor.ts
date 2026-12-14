@@ -71,7 +71,13 @@ export function runDoctor(opts: { cwd?: string; now?: number }): DoctorResult {
       );
     const reg = loadRegistry(root, SHIPPED_REGISTRY);
     ok(`provider registry loads (${reg.length} providers)`);
-    for (const w of registryWarnings(reg, { now })) meh(w.message);
+    // Name the provider (the bare messages did not say which one), and skip paid-model price notes
+    // when the policy never routes to paid models.
+    const names = new Map(reg.map((p) => [p.id, p.name]));
+    for (const w of registryWarnings(reg, { now })) {
+      if (cfg.policy === 'free_only' && /^price unknown/.test(w.message)) continue;
+      meh(`${names.get(w.provider) ?? w.provider}${w.model ? ` ${w.model}` : ''}: ${w.message}`);
+    }
   } catch (e) {
     bad((e as Error).message);
   }

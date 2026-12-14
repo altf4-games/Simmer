@@ -312,18 +312,24 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
   // Problems in one or two test files: ask for just those files again. A full repair resends the
   // whole answer and cannot fit a free tier's per-minute token limit (Groq: 8K).
   const files = plan.problems.length ? problemFiles(plan.problems, [...plan.tests.keys()]) : null;
-  if (files && files.length <= 3) {
+  // Missing files (the model stopped early) each cost one small call; up to 8 is still far cheaper
+  // than a fresh plan, and `wait` stops the round if the token window would take too long.
+  if (files && files.length <= 8) {
     warn(
       `${files.length === 1 ? 'one test file' : `${files.length} test files`} in the plan cannot be used (${plan.problems[0]}); asking for ${files.length === 1 ? 'it' : 'them'} again`,
     );
     for (const f of files) {
       const old = plan.tests.get(f) ?? '';
       const why = plan.problems.filter((x) => x.includes(f) || x.includes(f.split('/').pop()!));
+      const st = plan.stories.find((s) => s.acceptance.includes(f));
+      const forStory = st ? `Story ${st.id}: ${st.title}. ${st.description}`.trim() : '';
       const msgs = [
         messages[0]!,
         {
           role: 'user' as const,
-          content: `This acceptance test from your plan cannot be used:\n- ${why.join('\n- ')}\nRewrite the whole file so it tests the same behaviour without the problem. Answer with exactly one block:\nNEW FILE: ${f}\n<<<<<<< CONTENT\n...\n>>>>>>> END\n\nThe file was:\n${old.slice(0, 6000)}`,
+          content: plan.tests.has(f)
+            ? `This acceptance test from your plan cannot be used:\n- ${why.join('\n- ')}\nRewrite the whole file so it tests the same behaviour without the problem. Answer with exactly one block:\nNEW FILE: ${f}\n<<<<<<< CONTENT\n...\n>>>>>>> END\n\nThe file was:\n${old.slice(0, 6000)}`
+            : `Your plan names the acceptance test ${f} but did not write it. ${forStory}\nWrite that test file now, following the rules above. Answer with exactly one block:\nNEW FILE: ${f}\n<<<<<<< CONTENT\n...\n>>>>>>> END`,
         },
       ];
       const fileOut = 2500;
