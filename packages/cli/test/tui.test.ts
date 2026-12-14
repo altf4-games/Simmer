@@ -265,3 +265,38 @@ describe('a repository with no commits yet', () => {
     expect(p.work).toContain('.simmer');
   });
 });
+
+import { spawn as spawnProc } from 'node:child_process';
+import { existsSync as exists } from 'node:fs';
+import { runStop } from '../src/commands/control.ts';
+import { runFiles, runningBuild } from '../src/commands/run.ts';
+
+describe('simmer stop with a build running here', () => {
+  it('asks the local build to stop between steps and leaves the state alone', async () => {
+    const dir = buildDemo(join(mkdtempSync(join(tmpdir(), 'simmer-bg-')), 'repo'), NOW);
+    // Stands in for `simmer run --local --events`: the liveness check looks for those words.
+    const fake = spawnProc(process.execPath, [
+      '-e',
+      'setTimeout(() => {}, 30000)',
+      'run',
+      '--events',
+    ]);
+    try {
+      const files = runFiles(dir);
+      writeState(files.pid, String(fake.pid));
+      expect(runningBuild(dir)).toBe(fake.pid);
+      const before = readState(join(dir, '.simmer/state/state.json'), 'utf8');
+      runStop({ cwd: dir, noPush: true });
+      expect(exists(files.stop)).toBe(true);
+      expect(readState(join(dir, '.simmer/state/state.json'), 'utf8')).toBe(before);
+    } finally {
+      fake.kill();
+    }
+  });
+
+  it('ignores a stale pid file', () => {
+    const dir = buildDemo(join(mkdtempSync(join(tmpdir(), 'simmer-bg-')), 'repo'), NOW);
+    writeState(runFiles(dir).pid, '999999');
+    expect(runningBuild(dir)).toBeNull();
+  });
+});

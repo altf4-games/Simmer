@@ -1,4 +1,4 @@
-import { cpSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { BRAND, SHIPPED_REGISTRY } from '@simmer/core';
 import {
@@ -254,4 +254,27 @@ export function runFiles(root: string): { log: string; pid: string; stop: string
 
 export function stopFile(root: string): string {
   return runFiles(root).stop;
+}
+
+/** Is this process alive (and, on Linux, still a Simmer run)? */
+export function buildAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+  try {
+    const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8');
+    return cmd.includes('run') && cmd.includes('--events');
+  } catch {
+    return true;
+  }
+}
+
+/** The process id of a local build running in this repo, if there is one. */
+export function runningBuild(root: string): number | null {
+  const f = runFiles(root).pid;
+  if (!existsSync(f)) return null;
+  const pid = Number(readFileSync(f, 'utf8').trim());
+  return pid && buildAlive(pid) ? pid : null;
 }

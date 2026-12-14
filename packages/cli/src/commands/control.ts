@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { runFiles, runningBuild } from './run.ts';
 import {
   BRAND,
   dailyCapacity,
@@ -212,6 +214,14 @@ export function runStop(opts: {
   noPush?: boolean;
 }): void {
   const { root, ws, statePath } = openWorkspace(opts.cwd);
+  // A build running on this machine is asked to stop between steps. Its state is not touched
+  // here: two writers on the state branch at once would race.
+  const local = runningBuild(root);
+  if (local) {
+    writeFileSync(runFiles(root).stop, String(Date.now()));
+    ok(`the build running here (process ${local}) stops after its current step.`);
+    return;
+  }
   setStopped(statePath, ws, true, opts.reason ?? `${BRAND.bin} stop`, opts.now ?? Date.now());
   commit(statePath, 'stop: kill switch set');
   if (!opts.noPush) pushBranches(root);

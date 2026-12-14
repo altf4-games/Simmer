@@ -22,7 +22,7 @@ import { PassThrough } from 'node:stream';
 import { BRAND } from '@simmer/core';
 import { model } from '../commands/dash.ts';
 import { openWorkspace, providerKeys } from '../commands/control.ts';
-import { parseEvent, runFiles, type RunEvent } from '../commands/run.ts';
+import { buildAlive, parseEvent, runFiles, type RunEvent } from '../commands/run.ts';
 import { repoRoot } from '../repo.ts';
 import { stage } from '../commands/welcome.ts';
 import { VERSION } from '../version.ts';
@@ -59,21 +59,6 @@ interface Build {
   rest: string;
   stopping: boolean;
   ours: ChildProcess | null;
-}
-
-/** Is this process alive (and, on Linux, still a Simmer run)? */
-export function buildAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-  } catch {
-    return false;
-  }
-  try {
-    const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8');
-    return cmd.includes('run') && cmd.includes('--events');
-  } catch {
-    return true;
-  }
 }
 
 interface Job {
@@ -516,7 +501,7 @@ export class App {
       ...rows,
       '',
       `  ${t.muted('Type a plain sentence to plan it. Tab completes a command, ↑ ↓ move through history,')}`,
-      `  ${t.muted('Esc stops the build after its current step, Ctrl-C stops it now, Ctrl-L clears.')}`,
+      `  ${t.muted('Esc stops the build after its current step. Ctrl-C twice leaves the app; a build keeps running.')}`,
       `  ${t.muted('Scroll with the mouse wheel or PgUp/PgDn; Esc jumps back down. To select text, hold Shift.')}`,
     ]);
   }

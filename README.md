@@ -22,7 +22,8 @@ Run `npx simmer-cli` inside any git repository, even a brand-new one with no com
 
 - Type what you want built in plain words: _a CLI that converts CSV files to JSON_. A model scopes it first: what a small first version includes, what waits, and up to three questions that matter for that project (for a game: where it runs, how progress is saved). Answer in the same box, or press Enter to take the default shown in brackets. Then it writes stories with frozen tests.
 - `/start` approves the plan. `/run` builds it here, one story at a time; the live line shows the story, the model and the stage, and counts down while a rate limit refills.
-- Esc stops the build after the current step; Ctrl-C stops it at once. Nothing keeps running after you leave.
+- You can leave while it builds (Ctrl-C twice, or `/quit`): the build keeps running in the background. Run `simmer` in the same repo again to see what it did and follow it live.
+- Esc or `/stop` stops the build after its current step, and `simmer stop` does the same from any terminal, even with the app closed.
 - Type `/` for every command: `/status`, `/story S03`, `/log`, `/eta`, `/retry S03`, `/skip S03`, `/recipe`, `/doctor`. Tab completes, ↑ and ↓ go through what you typed before.
 
 <p align="center"><img src="docs/screenshots/app-commands.png" alt="The command menu that opens when you type a slash: run, stop, plan, start, status, story, log and eta, each with a one-line description" width="760"></p>
