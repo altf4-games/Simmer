@@ -66,6 +66,9 @@ interface Job {
   child: ChildProcess;
   began: number;
   question: boolean;
+  /** The last line the job printed, and the default its open question offers, if any. */
+  last?: string;
+  suggestion?: string | null;
 }
 
 const short = (m: string) => m.split('/').pop() ?? m;
@@ -439,7 +442,12 @@ export class App {
     if (this.job?.question) {
       this.job.child.stdin?.write(`${text}\n`);
       this.job.question = false;
-      this.print([`  ${t.info('›')} ${text || t.muted('(skipped)')}`]);
+      const shown = text
+        ? text
+        : this.job.suggestion
+          ? `${this.job.suggestion} ${t.muted('(the default)')}`
+          : t.muted('(no answer)');
+      this.print([`  ${t.info('›')} ${shown}`]);
       return;
     }
     if (!text) return;
@@ -571,9 +579,13 @@ export class App {
     this.job = job;
     this.pipe(
       child,
-      (l) => this.print([l]),
+      (l) => {
+        job.last = l;
+        this.print([l]);
+      },
       () => {
         job.question = true;
+        job.suggestion = /\[([^\]]+)\]\s*$/.exec(stripAnsi(job.last ?? ''))?.[1] ?? null;
         this.draw();
       },
     );
