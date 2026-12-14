@@ -145,3 +145,11 @@ A cookie clicker planned in a repository with no commits parked its first story 
 - **Edits to files that do not exist yet.** Two of three attempts were rejected because the model used a SEARCH/REPLACE edit on `package.json` in an empty repository. A replace edit on a missing file now creates the file from the replacement; path rules still apply and the tests judge the result.
 - **A blocked queue shown as a quota wait.** Publish stores a 6-hour wake time for a blocked queue so scheduled runs stay cheap. The tick now ignores a wake time whose reason is a blocked queue and looks at the queue again (no model call), and the dashboard says "Blocked: needs you".
 - **Stop during a long wait.** A local quota wait now ends early when a stop is asked for.
+
+## 2026-12-14: acceptance tests run through a harness config
+
+A live build of a CSV tool parked its skeleton story three times. The planner's test demanded `vitest.config.ts` with `include: ['src/**/*.test.ts']`; a model that obeyed made vitest report "No test files found", because the acceptance tests live in `tests/acceptance/`. A project's own config must never decide whether the frozen tests run. When a vitest or vite config exists, the test stage now writes `.simmer-vitest.config.mts`, which imports the project's config, keeps everything it sets, and adds the acceptance tests to `include` (Vite bundles config files, so a TypeScript config imports fine). Test lint also rejects tests that check the runner's config or call synchronous functions on `fs/promises`, and prepare reports a missing vitest install in words the model can act on.
+
+## 2026-12-14: landing page gets a navbar, a hero and a footer
+
+The one-page night timeline stays, but it no longer opens the page. A sticky navbar, a hero with the install command and a real screenshot of the app, a five-step "how it works", the two ways to run it, safety cards, a FAQ and a footer with docs links come around it. Screenshots shown on the site are copies of `docs/screenshots/` in `site/public/shots/`, so the page has no external requests (the CSP allows only `'self'`).

@@ -4,6 +4,15 @@ The first unattended build of 2026-12-13 finished, and so did the second pass (i
 
 STATUS: DONE
 
+## After launch (2026-12-14)
+
+- [x] npm releases 0.1.0 to 0.1.4: the full-window app, model-written scoping questions, empty repos,
+      builds that keep running in the background (`simmer stop` reaches them), fixes from live builds
+- [x] Landing page on Vercel (auto-deploys from GitHub): navbar, hero, how it works, FAQ, footer
+- [x] README rewritten as a project README with a quick start; `docs/getting-started.md` added
+- [ ] A full overnight run on GitHub's hosted runners
+- [ ] The public benchmark
+
 ## Improvement night plan (user asked for 2-4+ more hours; do not touch GitHub CI)
 
 - [x] Research (deep-research): report in `reports/` (gitignored, local only)

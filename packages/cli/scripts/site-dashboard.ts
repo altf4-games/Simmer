@@ -9,6 +9,7 @@ import { currentEstimate } from '../src/commands/control.ts';
 import { buildDemo } from '../src/demo.ts';
 import { renderDashboard } from '../src/tui/dashboard.ts';
 import { makeTheme, stripAnsi } from '../src/tui/term.ts';
+import { VERSION } from '../src/version.ts';
 
 const ESC = String.fromCharCode(27);
 const SGR = new RegExp(`(${ESC}\\[[0-9;]*m)`);
@@ -32,7 +33,7 @@ const lines = renderDashboard(
   makeTheme(3),
   {
     repo: 'you/habit-tracker',
-    version: '0.1.0',
+    version: VERSION,
     config: ws.config,
     state: ws.state,
     stories: ws.stories?.stories ?? [],

@@ -26,6 +26,7 @@ const BLOB = 'https://github.com/altf4-games/Simmer/blob/main/';
 const RAW = 'https://raw.githubusercontent.com/altf4-games/Simmer/main/';
 const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
   .replace(/src="(?!https?:)([^"]+)"/g, (_, p) => `src="${RAW}${p}"`)
+  .replace(/href="(?!https?:|#)([^"]+)"/g, (_, p) => `href="${BLOB}${p}"`)
   .replace(/\]\((?!https?:|#)([^)]+)\)/g, (_, p) => `](${BLOB}${p})`);
 writeFileSync(new URL('./README.md', import.meta.url), readme);
 console.log('wrote README.md for npm');

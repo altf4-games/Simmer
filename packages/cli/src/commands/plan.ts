@@ -365,7 +365,7 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
   }
 
   for (const w of plan.warnings.slice(0, 8)) warn(w);
-  heading(`${plan.stories.length} stories`);
+  heading(plan.stories.length === 1 ? '1 story' : `${plan.stories.length} stories`);
   for (const st of plan.stories) {
     info(
       `${st.id}  ${st.size_class.padEnd(2)}  ${st.title}${st.depends_on.length ? c.dim(`  (after ${st.depends_on.join(', ')})`) : ''}`,
@@ -398,7 +398,7 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
   for (const [path, content] of plan.tests) writeText(join(p.work, path), content);
   commit(p.work, `acceptance tests (frozen) for ${plan.stories.length} stories`);
   ok(
-    `wrote spec.md and stories.json on ${BRAND.stateBranch}, ${plan.tests.size} acceptance test files on ${BRAND.workBranch}`,
+    `wrote spec.md and stories.json on ${BRAND.stateBranch}, ${plan.tests.size} acceptance test ${plan.tests.size === 1 ? 'file' : 'files'} on ${BRAND.workBranch}`,
   );
   info(
     `Read the spec in .${BRAND.bin}/state/spec.md and the tests in .${BRAND.bin}/work/tests/acceptance/.`,

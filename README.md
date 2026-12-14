@@ -1,127 +1,218 @@
-# Simmer
+<p align="center"><img src="docs/logo.svg" alt="" width="72" height="72"></p>
 
-Stop babysitting rate limits. Give it a task tonight; wake up to green tests and an honest account of what is not finished.
+<h1 align="center">Simmer</h1>
 
-Simmer is a command-line tool that builds small projects in your own GitHub repository while you sleep. It runs on free LLM tiers by default. When every free model you have a key for is out of quota, it records when the next one resets, exits, and starts again at that time. In the morning there is a draft pull request, a report of what passed and what did not, and a new estimate of how many nights are left.
+<p align="center"><b>Stop babysitting rate limits.</b><br>Give it a task tonight; wake up to green tests and an honest account of what is not finished.</p>
 
-Website: [simmer-cli.vercel.app](https://simmer-cli.vercel.app) · npm: `simmer-cli`
+<p align="center">
+  <a href="https://www.npmjs.com/package/simmer-cli"><img src="https://img.shields.io/npm/v/simmer-cli?color=e8975e&label=npm" alt="npm version"></a>
+  <a href="https://github.com/altf4-games/Simmer/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/altf4-games/Simmer/ci.yml?branch=main&label=ci" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2a2a44" alt="MIT licence"></a>
+  <img src="https://img.shields.io/badge/node-%E2%89%A5%2022-b7c3d6" alt="Node 22 or later">
+</p>
 
-It is for side projects, portfolios and hackathon scaffolds: greenfield code with clear tests. It is not for production systems, and not for doing someone else's assignment.
+<p align="center">
+  <a href="https://simmer-cli.vercel.app">Website</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/getting-started.md">Guide</a> ·
+  <a href="docs/configuration.md">Configuration</a> ·
+  <a href="https://github.com/altf4-games/Simmer/issues">Report a bug</a>
+</p>
 
-<p align="center"><img src="docs/screenshots/status.png" alt="The simmer dashboard: 4 of 9 stories passed, S05 being retried, S07 parked with a reason, quota bars per Groq model, an estimate of one night with medium confidence, and what needs you" width="760"></p>
+<p align="center"><img src="docs/screenshots/app-build.png" alt="The Simmer app in a terminal: a CSV to JSON tool being built story by story, with a live line for the current attempt" width="820"></p>
 
-<p align="center"><sub><code>simmer</code> at 01:12 on a demo project. Every screen in this README is the command's own output.</sub></p>
+Simmer is a command-line tool that builds small projects in your own repository, one tested story at a time. It runs on **free LLM tiers** by default. When every free model you have a key for is out of quota, it notes when the next one resets, waits, and carries on. You get commits on a separate branch, a draft pull request, a report of what passed and what did not, and an estimate of how much is left.
 
-> **Status: early.** The core (ledger, estimator, loop, guards, CLI, relay) is built and tested against recorded fixtures, and real builds have run on a laptop with only a free Groq key (see [What the first real runs showed](#what-the-first-real-runs-showed)). It has not yet completed an overnight run on GitHub's hosted runners; the Phase 0 checks in `.github/workflows/phase0-*.yml` still need to run. Treat every number here as a starting guess until the benchmark exists.
+It is for side projects, portfolios and hackathon scaffolds: new code with clear tests. It is not for production systems, and not for doing someone else's assignment.
 
-## Try it on your machine
+> [!NOTE]
+> **Status: early (v0.1).** The core is built and tested against recorded fixtures, and real builds have run on a laptop with only a free Groq key. A full overnight run on GitHub's hosted runners has not been done yet. Free models still fail some stories, and Simmer says so instead of pretending. Treat every number here as a starting guess until the public benchmark exists.
 
-Run `npx simmer-cli` inside any git repository, even a brand-new one with no commits. It opens an app that takes the whole terminal window, like Claude Code: you type at the bottom, and its history scrolls inside the app (mouse wheel or PgUp/PgDn, Esc to jump back down). Quitting gives you your terminal back exactly as it was.
+## Contents
 
-<p align="center"><img src="docs/screenshots/app-build.png" alt="The Simmer app: a header box, the commands typed so far, a live line saying S02 is being checked, the input box, and a status line with 1 of 5 stories passed" width="760"></p>
+- [Why Simmer](#why-simmer)
+- [Quick start](#quick-start)
+- [Using the app](#using-the-app)
+- [Overnight on GitHub Actions](#overnight-on-github-actions)
+- [How it works](#how-it-works)
+- [Commands](#commands)
+- [Recipes](#recipes-tell-it-what-you-want)
+- [Providers and free tiers](#providers-and-free-tiers)
+- [Safety](#safety)
+- [Money and Claude](#money-and-claude)
+- [Troubleshooting](#troubleshooting)
+- [What the first real runs showed](#what-the-first-real-runs-showed)
+- [Contributing](#contributing)
 
-- Type what you want built in plain words: _a CLI that converts CSV files to JSON_. A model scopes it first: what a small first version includes, what waits, and up to three questions that matter for that project (for a game: where it runs, how progress is saved). Answer in the same box, or press Enter to take the default shown in brackets. Then it writes stories with frozen tests.
-- `/start` approves the plan. `/run` builds it here, one story at a time; the live line shows the story, the model and the stage, and counts down while a rate limit refills.
-- You can leave while it builds (Ctrl-C twice, or `/quit`): the build keeps running in the background. Run `simmer` in the same repo again to see what it did and follow it live.
-- Esc or `/stop` stops the build after its current step, and `simmer stop` does the same from any terminal, even with the app closed.
-- Type `/` for every command: `/status`, `/story S03`, `/log`, `/eta`, `/retry S03`, `/skip S03`, `/recipe`, `/doctor`. Tab completes, ↑ and ↓ go through what you typed before.
+## Why Simmer
 
-<p align="center"><img src="docs/screenshots/app-commands.png" alt="The command menu that opens when you type a slash: run, stop, plan, start, status, story, log and eta, each with a one-line description" width="760"></p>
+Plenty of tools loop a coding model over a task. Simmer is built around the part they skip: **limits**.
 
-Keys come from your shell or a `.env` file in the repo (add `.env` to `.gitignore`). A free Groq key is enough to start: [console.groq.com](https://console.groq.com).
+- **Waits out every limit.** A ledger tracks each provider's requests and tokens per minute and per day, and when each resets. When everything is used up it sleeps until the earliest reset instead of failing.
+- **Free first, money never by accident.** The default policy is `free_only`. Paid models need an explicit policy and hard caps, checked in code before every call.
+- **Tests first, then frozen.** Each story's acceptance tests are written before any code, and the model being judged can never edit them.
+- **An honest ETA.** Always a range with a confidence label, recomputed from measured speed after every attempt.
+- **Yours.** It runs on your machine or in your own GitHub Actions, with your own keys. There is no Simmer server.
 
-## How a night goes on GitHub
+## Quick start
 
-The same build can run overnight on GitHub Actions in your own repository instead, waking itself up when quota comes back. Outside a terminal, `simmer` prints the next step:
-
-<p align="center"><img src="docs/screenshots/welcome.png" alt="The getting-started box: cd into your repo (done), simmer init (next), simmer plan, simmer start" width="620"></p>
+You need **Node 22 or later**, **git**, and one free API key. A [Groq](https://console.groq.com) key needs no card and is enough to start.
 
 ```sh
-npx simmer-cli init                       # writes .github/workflows/simmer-tick.yml and simmer/config.yml
-gh secret set GROQ_API_KEY                # one key per provider, made just for Simmer
-gh secret set OPENROUTER_API_KEY
-npx simmer-cli doctor                     # checks pins, permissions, secrets
-npx simmer-cli plan "a notes app with sharing links"
-npx simmer-cli start
+mkdir my-idea && cd my-idea && git init      # or use any existing repo
+echo "GROQ_API_KEY=gsk_your_key" > .env       # keys can also come from your shell
+echo ".env" >> .gitignore
+npx simmer-cli
 ```
 
-`plan` cuts the request down to something buildable, splits it into small stories, and writes each story's acceptance tests first. Those tests are then frozen: the code generator can never edit `tests/acceptance/`. A request to clone a named product is rewritten into an original one, and requests for things like credential harvesters are refused.
+That opens the app. Inside it:
 
-`start` prints an estimate before anything runs, always as a range with a confidence label, for example "2 nights (3 at worst), low confidence: nothing measured yet". After every attempt the estimate is recomputed from what was actually measured. `simmer eta` shows it at any time, and names any daily quota reset that falls inside your night, because such a night gets two days of that provider's quota.
+1. Type `/init` to set the repo up.
+2. Type what you want built, in plain words: _a CLI that converts CSV files to JSON_. Answer up to three questions about it, or press Enter to take the default shown in brackets.
+3. Type `/start` to approve the plan, then `/run` to build it.
+
+Leave whenever you like with **Ctrl-C twice**: the build keeps running in the background. Run `npx simmer-cli` in the same folder to see what it did. The [getting-started guide](docs/getting-started.md) walks through a first build in more detail.
+
+## Using the app
+
+`simmer` with no arguments, in a terminal, opens a full-window app like Claude Code: you type at the bottom, history scrolls inside it, and quitting gives your terminal back as it was.
+
+<p align="center"><img src="docs/screenshots/app-plan.png" alt="Planning in the app: three questions answered with their defaults, warnings about test files the planner had to fix, then five stories with sizes and dependencies" width="820"></p>
+
+- **Planning.** A model scopes your request first: what a small first version includes, what waits, what is never built, and up to three questions that matter for that project. Then it writes stories, each with frozen acceptance tests.
+- **Building.** `/run` builds one story at a time. The live line shows the story, the model and the stage, and counts down while a rate limit refills.
+- **Leaving and coming back.** Ctrl-C twice (or `/quit`) leaves the app; the build keeps going in the background. Opening `simmer` again in the same repo shows what happened while you were away and follows it live.
+- **Stopping.** Esc or `/stop` stops the build after its current step. `simmer stop` does the same from any terminal, even with the app closed.
+- **Everything else** is a slash command. Type `/` for the list.
+
+<p align="center"><img src="docs/screenshots/app-commands.png" alt="The command menu that opens when you type a slash: run, stop, plan, start, status, story, log and eta, each with a one-line description" width="820"></p>
+
+| Key                      | What it does                                                          |
+| ------------------------ | --------------------------------------------------------------------- |
+| `/`                      | open the command menu                                                 |
+| Tab                      | complete a command                                                    |
+| ↑ / ↓                    | earlier commands                                                      |
+| PgUp / PgDn, mouse wheel | scroll the history                                                    |
+| Esc                      | stop the build after this step; jump back to the bottom when scrolled |
+| Ctrl-C                   | clear the input; twice to leave (a build keeps running)               |
+| Ctrl-L                   | clear the screen                                                      |
+
+Colour follows `NO_COLOR` and `FORCE_COLOR`; `SIMMER_ASCII=1` uses plain ASCII instead of box drawing. The terminal UI is Simmer's own code, with no dependencies.
+
+## Overnight on GitHub Actions
+
+The same build can run in your own repository on GitHub Actions, waking itself when quota comes back and ending in a draft pull request.
+
+```sh
+npx simmer-cli init                         # writes .github/workflows/simmer-tick.yml and simmer/config.yml
+gh secret set GROQ_API_KEY                  # one key per provider, made just for Simmer
+gh secret set OPENROUTER_API_KEY            # optional: more free models
+gh secret set SIMMER_DISCORD_WEBHOOK        # optional: a message when the night ends (or SIMMER_NTFY_TOPIC)
+npx simmer-cli doctor                       # checks pins, permissions and secrets
+npx simmer-cli plan "a notes app with sharing links"
+npx simmer-cli start                        # prints the estimate, then starts the first tick
+```
 
 <p align="center"><img src="docs/screenshots/eta.png" alt="simmer eta: 4 stories left, 1 night, P50 and P80 finish times, medium confidence from 10 measured attempts, about 39% may be parked" width="760"></p>
 
-Each GitHub Actions run is one short tick: pick a story, ask a model for a patch, check it, run the tests, record the result. A passing story becomes a commit on the `simmer/work` branch. State lives in plain JSON and Markdown on the `simmer/state` branch, so you can read it, diff it and fix it by hand. When all quota is gone the tick writes `next_wake` and exits; scheduled runs that wake up early exit in seconds.
+Each workflow run is one short **tick**: pick a story, ask a model for a patch, check it, run the tests, record the result. A passing story becomes a commit on `simmer/work`. State lives as plain JSON and Markdown on `simmer/state`, so you can read it, diff it and fix it by hand. When all quota is gone the tick records when to wake and exits; scheduled runs that wake early exit in seconds.
 
-## Tell it what you want: RECIPE.md
+Public repositories get Actions minutes free. Private ones use your monthly allowance, so `simmer init` asks which you want.
 
-A one-line request is enough to start, but a recipe gets you what you meant. `simmer recipe` writes `RECIPE.md` at the root of your repo: what to build, what done means, what never to build, the stack, and house rules. `simmer plan` with no request reads it, and the house rules are sent with every story.
+## How it works
+
+```
+ request or RECIPE.md
+        │
+        ▼
+      plan ──────► scope (now / later / never) + up to 3 questions
+        │
+        ▼
+ stories + frozen acceptance tests
+        │
+        ▼
+ ┌─────────────────── one tick ───────────────────┐
+ │  generate  →  prepare  →   test    →  publish  │ ◄── sleeps until the next
+ │  (one key)   (no key)    (no key,    (no key,  │     reset when every model
+ │                           no net)     writes)  │     is out of quota
+ └────────────────────────────────────────────────┘
+        │
+        ▼
+ commits on simmer/work · draft PR · morning report
+```
+
+When a story fails, it goes up a **ladder**: retry with the failing output, a stronger model, a split into two smaller stories, and finally **parked** with the reason. Stories that do not depend on a parked one carry on. Parked stories are in the morning report, never dropped.
+
+Some checks keep "green" honest:
+
+- **Test lint** at planning time sends back tests that cannot fail or cannot pass: no assertions, only literals, `.skip`, network calls, running the test runner or a build tool inside a test, or checking the test runner's config.
+- **Special-casing check.** A patch that compares against the tests' own distinctive values, or checks whether it is running under a test, is rejected.
+- **Suspect tests.** When two different models fail the same frozen test with the same assertion, the story is parked with "the test may be wrong" instead of being split.
+- **Flaky tests.** Failing test files run once more; a test from an earlier story that passes on the rerun is reported as flaky.
+
+## Commands
+
+| Command                 | What it does                                                              |
+| ----------------------- | ------------------------------------------------------------------------- |
+| `simmer`                | the app in a terminal; the dashboard or a getting-started guide otherwise |
+| `simmer init`           | add the tick workflow and a config file to this repo                      |
+| `simmer plan [request]` | scope a request (or `RECIPE.md`) into stories with frozen tests           |
+| `simmer start`          | approve the plan and start the first tick (`--no-dispatch` only approves) |
+| `simmer run --local`    | build on this machine instead of GitHub Actions                           |
+| `simmer status`         | progress, quota, estimate and anything that needs you                     |
+| `simmer watch`          | the same dashboard, live (q quits)                                        |
+| `simmer log`            | what happened, in order (`--json` for scripts)                            |
+| `simmer story S04`      | one story: its tests, every attempt, the last failure                     |
+| `simmer retry S04`      | put a parked story back in the queue                                      |
+| `simmer skip S04`       | park a story by hand                                                      |
+| `simmer eta`            | how much is left, as a range with a confidence label                      |
+| `simmer report`         | the morning report                                                        |
+| `simmer stop`           | stop a local build after its step; on GitHub, set the kill switch         |
+| `simmer resume`         | clear the kill switch                                                     |
+| `simmer doctor`         | check config, workflow pins, repo settings and secrets                    |
+| `simmer recipe`         | write or check `RECIPE.md`                                                |
+| `simmer registry list`  | providers, their kind, and when their limits were last checked            |
+| `simmer completion zsh` | shell completion for bash, zsh and fish                                   |
+
+<p align="center"><img src="docs/screenshots/status.png" alt="The simmer dashboard: 4 of 9 stories passed, S05 being retried, S07 parked with a reason, quota bars per Groq model, an estimate of one night with medium confidence, and what needs you" width="760"></p>
+
+`simmer story` shows one story's tests, attempts and last failure, and `simmer log` is the night in order:
+
+<p align="center">
+  <img src="docs/screenshots/story.png" alt="simmer story S05: failing, two attempts on gpt-oss-120b and qwen3.8-27b, both failing the same streak test" width="49%">
+  <img src="docs/screenshots/log.png" alt="simmer log: passes with commit hashes, failures, blocked patches, a parked story and a daily token limit" width="49%">
+</p>
+
+## Recipes: tell it what you want
+
+A one-line request is enough to start, but a recipe gets you what you meant. `simmer recipe` writes `RECIPE.md` at the root of your repo: what to build, what done means, what never to build, the stack, and house rules. `simmer plan` with no request reads it; the "done means" lines become frozen tests, and the house rules go out with every story.
 
 ```sh
-npx simmer-cli recipe --example wordcount-cli   # or habit-api, reading-list; or plain `recipe` for a blank one
-npx simmer-cli recipe --check                    # shows what the planner will see
+npx simmer-cli recipe --example wordcount-cli   # or habit-api, reading-list; plain `recipe` for a blank one
+npx simmer-cli recipe --check                    # what the planner will see
 npx simmer-cli plan
 ```
 
 <p align="center"><img src="docs/screenshots/recipe.png" alt="simmer recipe --example wordcount-cli: what will be built, deferred and never built, the done-means lines that become tests, and the notes sent with every story" width="760"></p>
 
-Keep it short and write it yourself. Context files written by a model tend to make agents worse, not better. See `docs/recipes.md`.
+Keep it short and write it yourself: context files written by a model tend to make agents worse. More in [docs/recipes.md](docs/recipes.md).
 
-## Watching it
+## Providers and free tiers
 
-```sh
-simmer                 # the app in a terminal; the dashboard or a getting-started guide otherwise
-simmer status          # the dashboard, printed once
-simmer watch           # the same dashboard, live (q quits, r refreshes, l prints the recent log)
-simmer log -n 30       # what happened, newest last; --json for scripts
-simmer story S04       # one story: its tests, every attempt, the last failure
-simmer retry S04       # put a parked story back in the queue, ladder from the start
-simmer skip S04        # park it yourself
-simmer completion zsh  # bash, zsh and fish
-simmer run --local     # run ticks on this machine, with a live line per tick and a countdown while quota refills
-```
+Provider limits live in [`registry/providers.yml`](registry/providers.yml) as data, each entry with a date, a source and a confidence. They are starting guesses: Simmer corrects them from the rate-limit headers and 429 answers it actually gets. A tier that disappears (HTTP 402 or 403, a model that no longer exists) is marked as removed, never retried as a rate limit.
 
-`simmer story` shows one story's frozen tests, every attempt with its model and tokens, and the last failure:
+| Provider   | Key                  | Notes                                                               |
+| ---------- | -------------------- | ------------------------------------------------------------------- |
+| Groq       | `GROQ_API_KEY`       | the best start: several models, each with its own daily token limit |
+| OpenRouter | `OPENROUTER_API_KEY` | free models with a daily request allowance, reset at 00:00 UTC      |
+| Gemini     | `GEMINI_API_KEY`     | the free tier may be used for training, so private code skips it    |
+| Anthropic  | `ANTHROPIC_API_KEY`  | paid: only with a policy that allows it, and hard caps              |
 
-<p align="center"><img src="docs/screenshots/story.png" alt="simmer story S05: failing, two attempts on gpt-oss-120b and qwen3.8-27b, both failing the same streak test, with the assertion" width="760"></p>
+With `private_code: true` (the default for private repos) Simmer only sends code to providers whose terms say they do not train on it. `simmer registry list` shows everything Simmer knows, and the [website](https://simmer-cli.vercel.app/#limits) has the free-tier table.
 
-`simmer log` is the night in order, grouped by day:
+## Safety
 
-<p align="center"><img src="docs/screenshots/log.png" alt="simmer log: passes with commit hashes, failures, blocked patches, a parked story and a daily token limit, each with time, model and tokens" width="760"></p>
-
-Colour follows `NO_COLOR` and `FORCE_COLOR`. `SIMMER_ASCII=1` swaps the box drawing and symbols for plain ASCII. The terminal UI is Simmer's own code, with no dependencies.
-
-## When a story cannot be done
-
-The generator may answer `PARK: <why>` instead of a patch. When two different models say a story cannot be done, it is parked with their reason and the night moves on to stories that do not depend on it. Parked stories are in the morning report, never dropped.
-
-Four more checks keep "green" honest:
-
-- **Test lint** at planning time flags acceptance tests that cannot fail: no assertions, only literals, `.skip`, network calls.
-- **Special-casing check**: a patch that compares against the tests' own distinctive literals, or checks whether it is running under a test, is rejected and the model is told to implement the general behaviour.
-- **Suspect tests**: when two different models fail the same frozen test with the same assertion, the story is parked with "the test may be wrong" instead of being split. In the first real run the test passed a full path and expected only the file name. Fix the test by hand on the work branch, commit, and `simmer retry` the story.
-- **Flaky tests**: failing test files are run once more. A test from an earlier story that passes on the rerun counts as flaky and is reported; the current story's own tests must pass cleanly.
-
-## What the first real runs showed
-
-On 13 and 14 December 2026 Simmer built the `wordcount-cli` recipe on a laptop with only a free Groq key, three models and no Docker. The first run made 81 ticks and 51 model calls in 35 minutes, about 229,000 tokens and no money, and stopped itself at its cap of 80 ticks a night. Three of seven stories passed.
-
-It also showed where Simmer fell short, and each of these is now fixed and has a test:
-
-- gpt-oss answered in OpenAI's `apply_patch` format, sometimes as a tool call that Groq returns as HTTP 400. Both are now read as patches, under the same path rules.
-- gpt-oss spent its whole output budget on hidden reasoning and returned nothing. The registry now sets `reasoning_effort: low` for it.
-- Groq's output-tokens-per-minute limit was read as "request too large" instead of a one-minute wait.
-- Models imported `./count.js` while the file was `count.ts`. Each prompt now carries a compact map of exports and imports, and the feedback names the files that do exist.
-- Two frozen tests written by the planner were wrong: one expected only the file name for a full path, one expected 27 characters for a 26-character string. That led to the suspect-test check above.
-- A planner-written test ran `npm test` inside a test, so vitest started itself without end. The sandbox now caps processes, and test lint sends such tests back to the planner.
-
-A later run, with every fix in place:
-
-<p align="center"><img src="docs/screenshots/run-local.png" alt="simmer run --local: S02 failing twice on qwen3.8-27b, a one-minute wait for the per-minute token limit, a malformed answer from gpt-oss-120b, S02 parked, and the run stopping because S03 depends on it" width="760"></p>
-
-## The safety split
-
-Each tick runs as separate jobs so that no job holds a secret and also runs untrusted code:
+Each tick is split so that no job both holds a secret and runs untrusted code:
 
 | Job      | Has                                                  | Never has                                  |
 | -------- | ---------------------------------------------------- | ------------------------------------------ |
@@ -130,68 +221,88 @@ Each tick runs as separate jobs so that no job holds a secret and also runs untr
 | test     | the patch and its dependencies                       | secrets, network (`docker --network none`) |
 | publish  | write access to `simmer/state` and `simmer/work`     | LLM keys, any way to run generated code    |
 
-Generated patches are text. Paths are checked against an allowlist before anything is written: `.github/`, dotfiles, `simmer/`, lockfiles and the frozen tests are out of reach. New npm packages must exist, be old and popular enough, and not be GPL-family, or the story is parked with the reason. Every artifact is scanned for key-shaped strings, and a hit stops the run. All third-party actions are pinned to commit SHAs. More in [docs/threat-model.md](docs/threat-model.md).
+Patches are text, and every path is checked against an allowlist before anything is written: `.github/`, dotfiles, `simmer/`, lockfiles and the frozen tests are out of reach. New npm packages must exist, be old and popular enough, and not be GPL-family. Every log and artifact is scanned for key-shaped strings, and a hit stops the run. Every third-party action is pinned to a commit SHA.
 
-## Money
+On your own machine, tests run in Docker when it is available, or else in an unprivileged Linux namespace sandbox with no network, a read-only system, and none of your environment or home directory. With neither, tests do not run. Details in [docs/threat-model.md](docs/threat-model.md).
 
-The default policy is `free_only`, which never calls a paid API. To let Simmer escalate to paid models, set `policy: free_first` and hard caps in `simmer/config.yml`:
+## Money and Claude
+
+The default policy, `free_only`, never calls a paid API. To let Simmer move up to paid models, set a policy and hard caps in `simmer/config.yml`:
 
 ```yaml
 policy: free_first
 budget: { per_attempt_usd: 0.50, per_story_usd: 2, per_night_usd: 5, total_usd: 20 }
 ```
 
-Before each paid call the worst-case cost (prompt at the input price plus the full `max_tokens` at the output price) is checked against every remaining budget. The check is in code, not in the prompt, so a model that says "keep going" changes nothing. Paid calls stop at 80% of a budget. Set a spend limit in each provider's console as well.
+Before each paid call, the worst-case cost is checked against every remaining budget, in code, so a model that says "keep going" changes nothing. Paid calls stop at 80% of any budget. Set a spend limit in each provider's console as well.
 
-## Claude
+**Claude:** an Anthropic API key works like any other provider and is the recommended way. Claude Code on your own subscription can run on your own machine (`claude.mode: local`): Simmer starts the `claude` you installed and signed in to yourself, gives it file tools only, and never reads, copies or stores your login. Whether heavy unattended use fits a plan's "ordinary, individual usage" is not settled; read [docs/claude.md](docs/claude.md) first.
 
-An Anthropic API key works like any other provider, with its rate-limit headers read on every call. This is the recommended way to use Claude with Simmer.
+## Troubleshooting
 
-Claude Code on your own subscription can run on your own machine with `simmer run --local` and `claude.mode: local`. Simmer starts the `claude` you installed and signed in to yourself, gives it file tools only, and turns its changes back into a text patch that goes through the same checks. It never reads, copies or stores your Claude login. Whether heavy unattended use fits a plan's "ordinary, individual usage" is not settled; read [docs/claude.md](docs/claude.md) before turning it on. Running a subscription inside GitHub Actions is not supported in this version.
+<details>
+<summary><b>It says "Blocked: needs you"</b></summary>
 
-## Notifications
+A story was parked, and the stories after it depend on it. `simmer story S01` shows why: every attempt, the model, and the failing test output. Fix the test or the code by hand on `simmer/work` and run `simmer retry S01`, or `simmer skip S01` to move on. If the plan itself looks wrong, make a new one with `simmer plan`.
+</details>
 
-Pick one or more: web push through the relay in `packages/notify-worker` (you deploy it to your own Cloudflare account), an ntfy topic, or a Discord webhook. Each night sends at most one message per kind: finished, stopped, or waiting. The draft pull request is always there as well.
+<details>
+<summary><b>It is "waiting for quota" for a long time</b></summary>
 
-## Running on your own machine
+`simmer status` shows each model's remaining quota and when it comes back. Providers reset at different times: OpenRouter's free requests at 00:00 UTC, Gemini's at midnight Pacific, and Groq's daily limits roll over continuously (Groq does not publish the exact timing). A key for another provider gives Simmer more to choose from; with `private_code: false` it can also use providers that may train on inputs.
+</details>
 
-`simmer run --local` runs the same stages in a loop on your computer (after `simmer plan` and `simmer start --no-dispatch`, which approves the plan without starting a GitHub run), with keys from your shell or a `.env` file in the repo (keep it out of git). On a laptop, waiting for a reset inside the process is fine. In a terminal each tick has a live line (story, model, stage, elapsed time) and quota waits count down; piped to a file, only the result lines are written.
+<details>
+<summary><b>"stopped: awaiting approval"</b></summary>
 
-Tests still run with no network and no secrets. Docker is used when it is available. On Linux without Docker, Simmer uses an unprivileged namespace sandbox (`unshare`): no network, a read-only view of the system, only the project directory writable, none of your environment variables or home directory visible, a process cap and a hard time limit. It has no memory limit, so Docker is the stronger of the two. Set `SIMMER_SANDBOX=docker-only` to refuse the namespace sandbox. If neither is available, tests do not run.
+The plan has not been approved yet. Type `/start` in the app, or run `simmer start --no-dispatch` (approve only) before `simmer run --local`.
+</details>
 
-## The landing page
+<details>
+<summary><b>No tests ran: no sandbox</b></summary>
 
-`site/` is a one-page React (Vite) site, built for Vercel. The page is one night, 22:00 to 07:00 IST, one band per hour in the colour of the sky at that hour; the morning is the real dashboard. Its provider table is read from `registry/providers.yml` at build time, so it cannot drift from what the tool uses.
+Simmer never runs generated code outside a sandbox. Install Docker, or on Linux make sure unprivileged user namespaces are allowed (`unshare --user --net true` should succeed).
+</details>
 
-<p align="center">
-  <img src="docs/screenshots/site-night.png" alt="Landing page at 22:00: the pitch in large type next to a huge 22:00, then the first events of the night" width="49%">
-  <img src="docs/screenshots/site-morning.png" alt="Landing page at 07:00: the simmer dashboard on a dark terminal block against a pale morning blue" width="49%">
-</p>
+## What the first real runs showed
 
-## Repository layout
+On 13 and 14 December 2026 Simmer built the `wordcount-cli` recipe on a laptop with only a free Groq key. The first run made 51 model calls in 35 minutes, about 229,000 tokens, paid nothing, and stopped itself at its cap of 80 ticks a night. Three of seven stories passed. Later builds of small games and CLIs in empty repositories found more problems, each now fixed and tested:
+
+- Models answered in other patch formats (OpenAI's `apply_patch`, sometimes as a tool call Groq returns as HTTP 400). Both are now read as patches, under the same path rules.
+- Frozen tests written by the planner were sometimes wrong: a full path where `wc` prints the name, 27 characters for a 26-character string, `npx vite build` expecting "Built in" when Vite prints "built in", synchronous calls on `fs/promises`. Test lint now sends these back to the planner, and the suspect-test check parks what gets through.
+- A planner test demanded a vitest config that hid the acceptance tests from the runner. Tests now run through a harness config that always includes them.
+- In empty repos, models "edited" files that did not exist yet, and wrote a `package.json` without vitest. The first now creates the file; the second gets a clear message back instead of a stack trace.
+- A stuck queue was shown as a 4-hour "waiting for quota". It now says "Blocked: needs you" and why.
+
+<p align="center"><img src="docs/screenshots/run-local.png" alt="simmer run --local: S02 failing twice on qwen3.8-27b, a one-minute wait for the per-minute token limit, a malformed answer, S02 parked, and the run stopping because S03 depends on it" width="760"></p>
+
+## Contributing
+
+Issues and pull requests are welcome. Real runs, good or bad, are the most useful thing to share: open an issue with `simmer log --json` and `simmer report` attached (check them for anything private first).
+
+```sh
+git clone https://github.com/altf4-games/Simmer && cd Simmer
+pnpm install                                        # Node 22, pnpm 9
+./scripts/check.sh                                  # lint, typecheck, tests, action pins, key scan
+node --conditions=source packages/cli/src/bin.ts    # run the CLI from source
+```
+
+- `packages/core` has no I/O and is where new logic goes first, test first. Tests use recorded fixtures, never live providers.
+- Any non-obvious decision gets a dated entry in [docs/decisions.md](docs/decisions.md); provider and platform facts go in [docs/verified-facts.md](docs/verified-facts.md) with a source and a confidence.
+- Changes to `templates/workflows/` must keep the safety split, pins and scanner intact; see [docs/threat-model.md](docs/threat-model.md).
 
 ```
 packages/core           pure logic: registry, ledger, estimator, loop, edits, guards, push crypto
-packages/actions        the five tick stages and their I/O
-packages/cli            the simmer command
-packages/notify-worker  web push relay (Cloudflare Worker + D1) and the opt-in page
+packages/actions        the tick stages (generate, prepare, test, publish) and their I/O
+packages/cli            the simmer command and the app
+packages/notify-worker  optional web push relay (Cloudflare Worker + D1)
 registry/providers.yml  provider limits as data, each entry dated and sourced
 templates/workflows     the tick workflow that init writes into your repo
-site                    the landing page
-fixtures                captured rate-limit headers (sanitized) and hostile patches
-docs                    decisions, verified facts, threat model, configuration, screenshots
+site                    the landing page (React + Vite, on Vercel)
+docs                    guide, configuration, decisions, verified facts, threat model
 ```
 
-## Development
-
-Node 22 and pnpm 9.
-
-```sh
-pnpm install
-./scripts/check.sh        # lint, typecheck, tests, action pins, key scan
-```
-
-`packages/core` has no I/O and is where new logic goes first, test first. The screenshots come from `packages/cli/scripts/screens.ts`, which records the real commands on a demo repository with the clock pinned to 01:12. Tests use recorded fixtures, never live providers. Any non-obvious decision gets a dated entry in [docs/decisions.md](docs/decisions.md); provider and platform facts go in [docs/verified-facts.md](docs/verified-facts.md) with a source and a confidence.
+The CLI screenshots come from `packages/cli/scripts/screens.ts`, which records the real commands on a demo repo with the clock pinned to 01:12; the app screenshots are from real sessions.
 
 ## Licence
 
