@@ -272,14 +272,14 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
   };
   // Problems in one or two test files: ask for just those files again. A full repair resends the
   // whole answer and cannot fit a free tier's per-minute token limit (Groq: 8K).
-  const files = plan.problems.length ? problemFiles(plan.problems) : null;
+  const files = plan.problems.length ? problemFiles(plan.problems, [...plan.tests.keys()]) : null;
   if (files && files.length <= 3) {
     warn(
       `${files.length === 1 ? 'one test file' : `${files.length} test files`} in the plan cannot be used (${plan.problems[0]}); asking for ${files.length === 1 ? 'it' : 'them'} again`,
     );
     for (const f of files) {
       const old = plan.tests.get(f) ?? '';
-      const why = plan.problems.filter((x) => x.includes(f));
+      const why = plan.problems.filter((x) => x.includes(f) || x.includes(f.split('/').pop()!));
       const msgs = [
         messages[0]!,
         {

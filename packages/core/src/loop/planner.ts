@@ -181,13 +181,20 @@ export async function specHash(spec: string): Promise<string> {
   return 'sha256:' + [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Test files named in plan problems ("blocked content in tests/acceptance/x.test.ts:36: ..."). */
-export function problemFiles(problems: string[]): string[] | null {
+/**
+ * Test files named in plan problems ("blocked content in tests/acceptance/x.test.ts:36: ...", or
+ * the lint's "S01: x.test.ts has no assertions"), matched against the plan's own test files.
+ * Null when any problem is about the plan as a whole: only a full answer can fix that.
+ */
+export function problemFiles(problems: string[], known: string[] = []): string[] | null {
   const files = new Set<string>();
   for (const p of problems) {
-    const m = /(tests\/acceptance\/[\w./-]+?\.test\.[cm]?[jt]sx?)/.exec(p);
-    if (!m) return null; // a problem with the plan as a whole: only a full answer can fix it
-    files.add(m[1]!);
+    const full = /(tests\/acceptance\/[\w./-]+?\.test\.[cm]?[jt]sx?)/.exec(p)?.[1];
+    const hit =
+      full ??
+      known.filter((k) => p.includes(k.split('/').pop()!)).sort((a, b) => b.length - a.length)[0];
+    if (!hit) return null;
+    files.add(hit);
   }
   return files.size ? [...files] : null;
 }

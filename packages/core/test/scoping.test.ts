@@ -174,6 +174,13 @@ describe('targeted plan repair', () => {
       ]),
     ).toEqual(['tests/acceptance/s01-skeleton.test.ts', 'tests/acceptance/s03.test.ts']);
     expect(problemFiles(['stories depend on each other in a cycle: S01 -> S02'])).toBeNull();
+    // The test lint names files without their folder.
+    expect(
+      problemFiles(
+        ['S01: s01-skeleton.test.ts runs the test runner itself (npm test, vitest, ...)'],
+        ['tests/acceptance/s01-skeleton.test.ts', 'tests/acceptance/s02-count.test.ts'],
+      ),
+    ).toEqual(['tests/acceptance/s01-skeleton.test.ts']);
     expect(problemFiles([])).toBeNull();
   });
 
