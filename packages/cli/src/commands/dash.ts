@@ -338,6 +338,12 @@ export function runRetry(opts: { cwd?: string; id: string; noPush?: boolean }): 
   s.park_reason = null;
   // Keep the history; the ladder (and its per-story caps) count only attempts from here on.
   s.retry_from = s.attempts.length;
+  // A wait that came from a blocked queue no longer holds: the queue just changed. Quota and cap
+  // waits stay.
+  if (/^(?:sleeping until \S+: )?blocked\b/.test(ws.state.next_wake_reason ?? '')) {
+    ws.state.next_wake = null;
+    ws.state.next_wake_reason = null;
+  }
   saveState(statePath, {
     stories: ws.stories,
     ledger: ws.ledger,

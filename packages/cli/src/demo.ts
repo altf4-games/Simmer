@@ -114,6 +114,7 @@ export function buildDemo(dir: string, now = Date.now()): string {
         {
           depends_on: ['S04'],
           size_class: 'M',
+          acceptance: ['tests/acceptance/streaks.test.ts'],
           description:
             "A streak counts consecutive local days with a check-in. Days are computed in the habit owner's time zone, so a check-in at 23:50 and one at 00:10 the next day count as two days.",
         },

@@ -195,3 +195,25 @@ describe('welcome and completion', () => {
     expect(parseRegistry(SHIPPED_REGISTRY).some((p) => p.id === 'groq')).toBe(true);
   });
 });
+
+import { readFileSync as readState, writeFileSync as writeState } from 'node:fs';
+import { runRetry } from '../src/commands/dash.ts';
+
+describe('simmer retry', () => {
+  it('clears a wait that came from a blocked queue, and keeps a quota wait', () => {
+    for (const [reason, cleared] of [
+      ['sleeping until 2026-12-14T01:58:00.000Z: blocked: S08 depends on parked S07', true],
+      ['tpm has no headroom until 2026-12-14T01:58:00.000Z', false],
+    ] as const) {
+      const dir = buildDemo(join(mkdtempSync(join(tmpdir(), 'simmer-retry-')), 'repo'), NOW);
+      const p = join(dir, '.simmer/state/state.json');
+      const st = JSON.parse(readState(p, 'utf8')) as Record<string, unknown>;
+      st.next_wake = new Date(NOW + 3_600_000).toISOString();
+      st.next_wake_reason = reason;
+      writeState(p, JSON.stringify(st));
+      runRetry({ cwd: dir, id: 'S07' });
+      const after = JSON.parse(readState(p, 'utf8')) as { next_wake: string | null };
+      expect(after.next_wake === null).toBe(cleared);
+    }
+  });
+});
