@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync } from 
 import { join } from 'node:path';
 import { BRAND } from '@simmer/core';
 import { git } from '@simmer/actions';
-import { CliError } from './ui.ts';
+import { CliError, warn } from './ui.ts';
 
 /** Paths Simmer uses inside the user's repository when running from a laptop. */
 export interface RepoPaths {
@@ -80,7 +80,7 @@ export function ensureWorktrees(root: string, opts: { create: boolean }): RepoPa
     [p.work, BRAND.workBranch],
   ] as const) {
     if (existsSync(join(dir, '.git'))) {
-      git(dir, ['pull', '-q', '--ff-only'], { allowFail: true });
+      syncWithOrigin(root, dir, branch);
       continue;
     }
     if (hasRef(root, `refs/heads/${branch}`)) git(root, ['worktree', 'add', '-q', dir, branch]);
@@ -159,4 +159,52 @@ export function repoSecretNames(root: string): string[] | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Bring a local worktree up to date with GitHub. The branches have no upstream, so the old
+ * `git pull` always failed quietly: commands then edited stale state and never reached the ticks
+ * (seen live: `simmer retry` and `simmer stop` had no effect on an Actions build).
+ */
+export function syncWithOrigin(root: string, dir: string, branch: string): void {
+  const remote = `refs/remotes/origin/${branch}`;
+  if (!hasRef(root, remote)) return;
+  const local = git(dir, ['rev-parse', 'HEAD'], { allowFail: true }).trim();
+  const theirs = git(root, ['rev-parse', remote], { allowFail: true }).trim();
+  if (!local || !theirs || local === theirs) return;
+  const base = git(root, ['merge-base', local, theirs], { allowFail: true }).trim();
+  if (base === theirs) return; // only local commits: they are pushed by the command that made them
+  if (base === local) {
+    git(dir, ['merge', '-q', '--ff-only', theirs], { allowFail: true });
+    return;
+  }
+  // Diverged. GitHub's side has the ticks' results; local commits are kept on a backup branch.
+  if (git(dir, ['status', '--porcelain'], { allowFail: true }).trim()) {
+    warn(`${dir} has uncommitted changes and differs from GitHub; leaving it as it is.`);
+    return;
+  }
+  const backup = `${branch}-local-${Date.now()}`;
+  git(root, ['branch', '-q', backup, local], { allowFail: true });
+  git(dir, ['reset', '-q', '--hard', theirs], { allowFail: true });
+  warn(
+    `${branch} had changed on GitHub and here; using GitHub's. Local commits kept on ${backup}.`,
+  );
+}
+
+/** Push the state branch after a command changed it, when the build runs on GitHub. */
+export function pushState(root: string): boolean | null {
+  if (!hasRef(root, `refs/remotes/origin/${BRAND.stateBranch}`)) return null;
+  // git() with allowFail turns a failure into '', so catch the error instead.
+  let pushed = true;
+  try {
+    git(root, ['push', '-q', 'origin', `${BRAND.stateBranch}:${BRAND.stateBranch}`]);
+  } catch {
+    pushed = false;
+  }
+  if (pushed) git(root, ['fetch', '-q', 'origin', BRAND.stateBranch], { allowFail: true });
+  else
+    warn(
+      `could not push ${BRAND.stateBranch} (a tick may have just written it). Run the command again.`,
+    );
+  return pushed;
 }

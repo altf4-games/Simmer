@@ -1,7 +1,7 @@
 import { emitKeypressEvents } from 'node:readline';
 import { BRAND, type Estimate, progress, type Story } from '@simmer/core';
 import { commit, saveState, type Workspace } from '@simmer/actions';
-import { githubRepo } from '../repo.ts';
+import { githubRepo, pushState, repoRoot } from '../repo.ts';
 import { box, clock, glyph, relative, rule, type Status } from '../tui/components.ts';
 import { renderDashboard, storyStatus, type DashboardModel } from '../tui/dashboard.ts';
 import { LiveRegion, restoreCursorOnExit } from '../tui/live.ts';
@@ -351,6 +351,7 @@ export function runRetry(opts: { cwd?: string; id: string; noPush?: boolean }): 
     progress: ws.progress,
   });
   commit(statePath, `retry: ${s.id} back in the queue`);
+  if (!opts.noPush) pushState(repoRoot(opts.cwd));
   ok(`${s.id} is back in the queue; the ladder starts again from the first rung`);
 }
 
@@ -368,6 +369,7 @@ export function runSkip(opts: { cwd?: string; id: string; reason?: string }): vo
     progress: ws.progress,
   });
   commit(statePath, `skip: ${s.id} parked by hand`);
+  pushState(repoRoot(opts.cwd));
   const blocked =
     ws.stories?.stories.filter((x) => x.depends_on.includes(s.id)).map((x) => x.id) ?? [];
   ok(`${s.id} parked${blocked.length ? `; ${blocked.join(', ')} wait on it` : ''}`);

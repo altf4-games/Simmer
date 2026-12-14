@@ -25,7 +25,7 @@ import {
   type Workspace,
 } from '@simmer/actions';
 import { loadDotEnv } from '../env.ts';
-import { ensureWorktrees, repoRoot, repoSecretNames } from '../repo.ts';
+import { ensureWorktrees, pushState, repoRoot, repoSecretNames } from '../repo.ts';
 import { termWidth, wrap } from '../tui/term.ts';
 import { c, CliError, heading, info, ok, warn } from '../ui.ts';
 
@@ -150,18 +150,19 @@ function setStopped(
 }
 
 function pushBranches(root: string): boolean {
-  const out = git(
-    root,
-    [
+  // git() with allowFail turns a failure into '', which used to read as success.
+  try {
+    git(root, [
       'push',
       '-q',
       'origin',
       `${BRAND.stateBranch}:${BRAND.stateBranch}`,
       `${BRAND.workBranch}:${BRAND.workBranch}`,
-    ],
-    { allowFail: true },
-  );
-  return !/error|rejected/i.test(out);
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function dispatch(): boolean {
@@ -224,7 +225,7 @@ export function runStop(opts: {
   }
   setStopped(statePath, ws, true, opts.reason ?? `${BRAND.bin} stop`, opts.now ?? Date.now());
   commit(statePath, 'stop: kill switch set');
-  if (!opts.noPush) pushBranches(root);
+  if (!opts.noPush && pushState(root) === false) return;
   ok('stopped: the chain halts at the next tick. `simmer resume` continues it.');
 }
 
@@ -233,7 +234,7 @@ export function runResume(opts: { cwd?: string; now?: number; noDispatch?: boole
   setStopped(statePath, ws, false, null, opts.now ?? Date.now());
   commit(statePath, 'resume: kill switch cleared');
   if (opts.noDispatch) return;
-  pushBranches(root);
+  if (pushState(root) === false) return;
   if (dispatch()) ok('resumed; a tick is running');
   else ok('resumed; the next scheduled tick continues the build');
 }

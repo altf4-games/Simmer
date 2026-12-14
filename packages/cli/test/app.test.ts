@@ -167,3 +167,46 @@ describe('the local folder', () => {
     expect(paths(root).work).toBe(pj(root, '.simmer/work'));
   });
 });
+
+describe('commands on a build that runs on GitHub', () => {
+  it('sync with GitHub first and push after (retry never reached the ticks before)', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { readFileSync } = await import('node:fs');
+    const { syncWithOrigin, pushState } = await import('../src/repo.ts');
+    const base = mkt(pj(tmp(), 'simmer-sync-'));
+    const run = (cwd: string, ...a: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], {
+        cwd,
+        stdio: 'pipe',
+      }).toString();
+    run(base, 'init', '-q', '--bare', 'origin.git');
+    const root = pj(base, 'repo');
+    run(base, 'clone', '-q', pj(base, 'origin.git'), 'repo');
+    run(root, 'commit', '-q', '--allow-empty', '-m', 'init');
+    run(root, 'push', '-q', 'origin', 'HEAD:main');
+    run(root, 'branch', 'simmer/state');
+    run(root, 'push', '-q', 'origin', 'simmer/state');
+    const state = pj(root, 'simmer-build/state');
+    run(root, 'worktree', 'add', '-q', state, 'simmer/state');
+    // A tick on GitHub writes the state...
+    const other = pj(base, 'tick');
+    run(base, 'clone', '-q', '-b', 'simmer/state', pj(base, 'origin.git'), 'tick');
+    wf(pj(other, 'stories.json'), 'from the tick\n');
+    run(other, 'add', '-A');
+    run(other, 'commit', '-q', '-m', 'tick');
+    run(other, 'push', '-q', 'origin', 'simmer/state');
+    // ...while this machine made its own commit (the old stop/resume that never pushed).
+    wf(pj(state, 'local.txt'), 'stale\n');
+    run(state, 'add', '-A');
+    run(state, 'commit', '-q', '-m', 'local');
+    run(root, 'fetch', '-q', 'origin');
+    syncWithOrigin(root, state, 'simmer/state');
+    expect(readFileSync(pj(state, 'stories.json'), 'utf8')).toBe('from the tick\n');
+    expect(run(root, 'branch', '--list', 'simmer/state-local-*')).toMatch(/simmer\/state-local-/);
+    // A command's change now reaches GitHub.
+    wf(pj(state, 'stories.json'), 'retried\n');
+    run(state, 'commit', '-q', '-am', 'retry');
+    expect(pushState(root)).toBe(true);
+    expect(run(pj(base, 'origin.git'), 'show', 'simmer/state:stories.json')).toBe('retried\n');
+  });
+});
