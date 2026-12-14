@@ -171,3 +171,7 @@ The first real Actions run in a fresh repo failed every test: the workflow passe
 ## 2026-12-14: diffs after FILE: are applied; double renders get cleanup()
 
 A cookie clicker parked two stories in a row for reasons no model could fix by trying again. gpt-oss models answer with a no-op SEARCH block and then `@@` hunks; the hunks were dropped and unchanged code was tested. Hunks after a `FILE:` line are now read with the existing apply_patch parser; a diff with no file, or edits that change nothing, are malformed with a message. A planner test rendered `<App />` twice to simulate a reload, so every element existed twice; `cleanupBetweenRenders` adds `cleanup()` before each later render in a test. After a failure the router also prefers a model that has not tried the story.
+
+## 2026-12-14: the test container is Debian, not Alpine
+
+Dependencies are installed on the Ubuntu runner, then mounted read-only into the network-less test container. On `node:22-alpine` (musl) rollup's native module, which vitest needs, fails to load, so the first real Actions run could not test anything. The image is now `node:22-bookworm-slim` (glibc), and a test keeps the workflow's `docker pull` and the stage's image the same.

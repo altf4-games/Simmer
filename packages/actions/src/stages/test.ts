@@ -9,6 +9,13 @@ import { runSandboxed } from '../sandbox.ts';
  * Test stage: no secrets, no network. Runs the story's acceptance tests plus every previously
  * passed story's acceptance tests (regression) inside the sandbox.
  */
+/**
+ * Dependencies are installed on the runner (Ubuntu, glibc), so the test container must be glibc too:
+ * on Alpine (musl) native packages such as rollup, which vitest needs, fail to load (seen live on
+ * the first Actions run in a fresh repo).
+ */
+export const TEST_IMAGE = 'node:22-bookworm-slim';
+
 export interface TestInput {
   configDir: string;
   stateDir: string;
@@ -169,7 +176,7 @@ export function runTest(input: TestInput): TestOut {
     const r = runSandboxed(
       {
         workspace: input.workDir,
-        image: input.image ?? 'node:22-alpine',
+        image: input.image ?? TEST_IMAGE,
         command: [
           'node',
           'node_modules/vitest/vitest.mjs',

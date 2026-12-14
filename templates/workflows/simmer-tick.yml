@@ -173,7 +173,7 @@ jobs:
         with:
           node-version: 22
       - name: Pull the test image before the network-less run
-        run: docker pull node:22-alpine
+        run: docker pull node:22-bookworm-slim
       - name: Run acceptance tests in the sandbox (--network none, read-only, no secrets)
         run: $SIMMER_CLI action test --config main --state state --work work --out out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
