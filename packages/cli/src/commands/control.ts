@@ -24,6 +24,7 @@ import {
 } from '@simmer/actions';
 import { loadDotEnv } from '../env.ts';
 import { ensureWorktrees, repoRoot, repoSecretNames } from '../repo.ts';
+import { termWidth, wrap } from '../tui/term.ts';
 import { c, CliError, heading, info, ok, warn } from '../ui.ts';
 
 export function openWorkspace(cwd?: string): { root: string; ws: Workspace; statePath: string } {
@@ -84,7 +85,8 @@ export function runEta(opts: { cwd?: string; now?: number }): void {
   const k = providerKeys(root, ws);
   const e = currentEstimate(ws, opts.now ?? Date.now(), k.keys);
   heading('Estimate');
-  console.log(formatEstimate(e, ws.config.schedule.timezone));
+  for (const l of wrap(formatEstimate(e, ws.config.schedule.timezone), termWidth() - 2))
+    console.log(l);
   info(c.dim(`providers counted (${k.source}): ${k.keys.join(', ')}`));
   if (ws.config.privacy.private_code) {
     info(c.dim('privacy.private_code is on: providers that may train on inputs are left out.'));
@@ -179,7 +181,8 @@ export function runStart(opts: { cwd?: string; now?: number; noDispatch?: boolea
     throw new CliError(`no plan yet. Run \`${BRAND.bin} plan "<what to build>"\` first.`);
   const e = currentEstimate(ws, now, providerKeys(root, ws).keys);
   heading('Before you start');
-  console.log(formatEstimate(e, ws.config.schedule.timezone));
+  for (const l of wrap(formatEstimate(e, ws.config.schedule.timezone), termWidth() - 2))
+    console.log(l);
   if (ws.config.policy === 'free_only')
     info(c.dim('policy free_only: no paid API or subscription will be used.'));
   else
