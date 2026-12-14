@@ -436,9 +436,7 @@ code {
   top: 0;
   z-index: 50;
   height: var(--nav-h);
-  background: rgb(29 23 20 / 0.95);
-  backdrop-filter: saturate(140%) blur(12px);
-  -webkit-backdrop-filter: saturate(140%) blur(12px);
+  background: var(--night);
   border-bottom: 1px solid rgb(255 255 255 / 0.08);
   color: #f3e6d6;
 }
@@ -532,9 +530,8 @@ code {
 /* ---- hero ---- */
 
 .hero {
-  background:
-    radial-gradient(60rem 30rem at 85% -10%, rgb(232 151 94 / 0.16), transparent 60%),
-    linear-gradient(#1d1714, #3b2b22);
+  /* Flat, like every hour band below: the sky just after dark. */
+  background: #2e231d;
   color: #f3e6d6;
   padding: clamp(3rem, 7vw, 6rem) 0 0;
   overflow: hidden;
@@ -568,7 +565,6 @@ code {
   height: 7px;
   border-radius: 50%;
   background: var(--pass);
-  box-shadow: 0 0 0 3px rgb(127 212 155 / 0.2);
 }
 
 .hero h1 {
@@ -652,9 +648,7 @@ code {
   overflow: hidden;
   background: #17141c;
   border: 1px solid rgb(255 255 255 / 0.1);
-  box-shadow:
-    0 30px 80px -20px rgb(0 0 0 / 0.65),
-    0 0 0 1px rgb(0 0 0 / 0.3);
+  box-shadow: 8px 8px 0 #1a1411;
 }
 
 .window-bar {
@@ -770,7 +764,7 @@ code {
   height: auto;
   border-radius: 12px;
   background: #17141c;
-  box-shadow: 0 18px 50px -20px rgb(40 25 10 / 0.45);
+  border: 1px solid #d9cdbd;
 }
 
 .shots figcaption {
@@ -855,7 +849,6 @@ code {
 
 .term pre {
   border-radius: 12px;
-  box-shadow: 0 24px 60px -24px rgb(10 20 40 / 0.6);
 }
 
 .paths {
