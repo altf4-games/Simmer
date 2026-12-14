@@ -115,6 +115,7 @@ export function fixUiTest(path: string, source: string): { path: string; source:
     lines.splice(at, 0, "import '@testing-library/jest-dom/vitest';");
     out = lines.join('\n');
   }
+  out = cleanupBetweenRenders(out);
   return { path: file, source: out };
 }
 
@@ -249,4 +250,40 @@ export function specialCaseHits(
     }
   }
   return hits;
+}
+
+/**
+ * A test that renders the app a second time ("simulate a reload") without removing the first copy
+ * finds every element twice, and `getByTestId` fails whatever the code does (seen live: a cookie
+ * clicker's persistence story was parked for it). Add `cleanup()` before each later render.
+ */
+export function cleanupBetweenRenders(source: string): string {
+  if (!/from\s+['"]@testing-library\/react['"]/.test(source)) return source;
+  const lines = source.split('\n');
+  const out: string[] = [];
+  let renders = 0;
+  let added = false;
+  for (const l of lines) {
+    if (/^\s*(?:it|test)(?:\.\w+)?\s*\(/.test(l)) renders = 0;
+    if (/^\s*(?:const\s+\w+\s*=\s*|const\s*\{[^}]*\}\s*=\s*)?render\s*\(/.test(l)) {
+      renders++;
+      if (renders > 1 && !/^\s*cleanup\(\);?\s*$/.test(out.at(-1) ?? '')) {
+        out.push(`${/^\s*/.exec(l)![0]}cleanup();`);
+        added = true;
+      }
+    }
+    out.push(l);
+  }
+  if (!added) return source;
+  let text = out.join('\n');
+  const imp = /import\s*\{([^}]*)\}\s*from\s*(['"])@testing-library\/react\2;?/.exec(text);
+  if (imp && !/\bcleanup\b/.test(imp[1]!))
+    text = text.replace(
+      imp[0],
+      imp[0].replace(
+        /\{([^}]*)\}/,
+        (_m, names: string) => `{${names.replace(/\s*$/, '')}, cleanup }`,
+      ),
+    );
+  return text;
 }

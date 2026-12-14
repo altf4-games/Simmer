@@ -189,9 +189,22 @@ import React, { useState } from 'react';
 `;
   const app = "import React, { useState } from 'react';\nexport default function App() {}\n";
 
-  it('is reported as a diff, not silently half-applied', () => {
+  it('reads the diff after the FILE: line as an edit of that file', () => {
     const r = parseEdits(answer);
-    expect(r.errors.join('\n')).toMatch(/unified diff/);
+    expect(r.errors).toEqual([]);
+    const src =
+      "import React, { useState } from 'react';\n function App() {\n  const [count, setCount] = useState(0);\n}\n";
+    const a = applyEdits(r.edits, (p) => (p === 'src/App.tsx' ? src : undefined));
+    expect(a.errors).toEqual([]);
+    expect(a.changes.get('src/App.tsx')).toContain(
+      'const [multiplier, setMultiplier] = useState(1);',
+    );
+  });
+
+  it('a diff with no FILE: before it is reported, not silently dropped', () => {
+    expect(parseEdits('Here is the change:\n@@\n-a\n+b\n').errors.join('\n')).toMatch(
+      /unified diff/,
+    );
   });
 
   it('a block that changes nothing is an error, so the model hears why', () => {

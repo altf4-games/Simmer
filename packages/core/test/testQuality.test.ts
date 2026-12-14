@@ -288,7 +288,7 @@ it('a', () => expect(/x/.test('x')).toBe(true));
   });
 });
 
-import { fixUiTest } from '../src/guards/testQuality.ts';
+import { cleanupBetweenRenders, fixUiTest } from '../src/guards/testQuality.ts';
 
 describe('UI tests the planner wrote in a form that cannot load', () => {
   // Built in pieces: vitest reads an environment comment anywhere in a test file, strings included.
@@ -336,5 +336,34 @@ describe('a test that stubs window itself', () => {
 it('a', () => expect(window.localStorage).toBeTruthy());
 `;
     expect(fixUiTest('tests/acceptance/s06.test.ts', src).source).toBe(src);
+  });
+});
+
+describe('a test that renders the app twice (the cookie S04 reload check)', () => {
+  const src = `import { it, expect } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import App from '../../src/App';
+it('persists', () => {
+  render(<App />);
+  fireEvent.click(screen.getByTestId('cookie-button'));
+  render(<App />);
+  expect(screen.getByTestId('cookie-count')).toHaveTextContent('1');
+});
+it('other', () => {
+  render(<App />);
+});
+`;
+  it('gets cleanup() before the second render, and the import', () => {
+    const out = cleanupBetweenRenders(src);
+    expect(out).toContain(
+      "import { render, screen, fireEvent, cleanup } from '@testing-library/react';",
+    );
+    expect(out.match(/cleanup\(\);/g)).toHaveLength(1);
+    expect(out).toMatch(/cleanup\(\);\n {2}render\(<App \/>\);\n {2}expect/);
+  });
+
+  it('leaves a test with one render per case alone', () => {
+    const one = src.replace(/ {2}render\(<App \/>\);\n {2}expect/, '  expect');
+    expect(cleanupBetweenRenders(one)).toBe(one);
   });
 });

@@ -201,6 +201,21 @@ export function parseEdits(text: string): ParseResult {
       i = r.end + 1;
       continue;
     }
+    // gpt-oss models follow a FILE: line with @@ hunks instead of SEARCH blocks (seen live on two
+    // stories in a row). The hunks are exactly OpenAI's patch format, so read them as that.
+    if (currentFile && /^@@/.test(line)) {
+      const hunk: string[] = [];
+      let j = i;
+      while (j < lines.length && /^(?:@@|[ +-]|$)/.test(lines[j] ?? '')) hunk.push(lines[j++]!);
+      while (hunk.length && hunk.at(-1) === '') hunk.pop();
+      const r = parseApplyPatch(
+        `*** Begin Patch\n*** Update File: ${currentFile}\n${hunk.join('\n')}\n*** End Patch`,
+      );
+      edits.push(...r.edits);
+      errors.push(...r.errors.map((e) => `${currentFile} (diff at line ${i + 1}): ${e}`));
+      i = j;
+      continue;
+    }
     // Prose between blocks is fine, but a diff there is a change Simmer would silently drop.
     if (!diffSeen && /^(?:@@|diff --git |--- a\/|\+\+\+ b\/)/.test(line)) {
       diffSeen = true;
