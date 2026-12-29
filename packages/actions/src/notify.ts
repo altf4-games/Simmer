@@ -1,4 +1,5 @@
 import { BRAND } from '@simmer/core';
+import { loadConfig } from './files.ts';
 
 /**
  * Notification path with fallbacks (CLAUDE.md §9): web push via the relay, then ntfy, then a
@@ -21,6 +22,17 @@ export interface Channels {
   discordWebhook?: string | null;
 }
 
+/** The channels set up for this repo: the relay from its config, the rest from the environment. */
+export function channelsFrom(configDir: string, env: Record<string, string | undefined>): Channels {
+  return {
+    relayUrl: loadConfig(configDir).notify.relay_url,
+    pushTopic: env[`${BRAND.envPrefix}PUSH_TOPIC`] || null,
+    ntfyTopic: env[`${BRAND.envPrefix}NTFY_TOPIC`] || null,
+    ntfyServer: env[`${BRAND.envPrefix}NTFY_SERVER`] || undefined,
+    discordWebhook: env[`${BRAND.envPrefix}DISCORD_WEBHOOK`] || null,
+  };
+}
+
 export interface NotifyResult {
   delivered: 'push' | 'ntfy' | 'discord' | null;
   attempts: { channel: string; ok: boolean; detail: string }[];
@@ -36,7 +48,7 @@ export async function notify(
 
   if (ch.relayUrl && ch.pushTopic) {
     try {
-      const r = await fetchImpl(`${ch.relayUrl.replace(/\/+$/, '')}/send`, {
+      const r = await fetchImpl(`${ch.relayUrl.replace(/\/+$/, '')}/api/send`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${ch.pushTopic}` },
         body: JSON.stringify({

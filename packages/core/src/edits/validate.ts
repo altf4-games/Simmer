@@ -1,4 +1,4 @@
-import { addedDependencies, type AddedDependency } from '../guards/packages.ts';
+import { addedDependencies, type AddedDependency, redirectedInstalls } from '../guards/packages.ts';
 import { scanContent, type ContentFinding } from '../guards/patchContent.ts';
 import { applyEdits, type ReadFile } from './apply.ts';
 import { parseEdits } from './format.ts';
@@ -42,28 +42,36 @@ export function validatePatch(
   for (const [path, content] of applied.changes) {
     if (content !== null) contentFindings.push(...scanContent(path, content));
   }
-  let addedDeps: AddedDependency[] = [];
+  const addedDeps: AddedDependency[] = [];
   const pkgProblems: string[] = [];
-  const pkg = applied.changes.get('package.json');
-  if (pkg !== undefined && pkg !== null) {
+  const redirects: string[] = [];
+  // Every package.json, not only the root one: npm also installs what nested ones ask for when
+  // they are linked as workspaces.
+  for (const [path, pkg] of applied.changes) {
+    if (pkg === null || !/(?:^|\/)package\.json$/i.test(path)) continue;
     try {
-      const before = read('package.json');
-      addedDeps = addedDependencies(
-        before ? (JSON.parse(before) as object) : null,
-        JSON.parse(pkg) as object,
+      const old = read(path);
+      const before = old ? (JSON.parse(old) as object) : null;
+      const after = JSON.parse(pkg) as object;
+      addedDeps.push(...addedDependencies(before, after));
+      redirects.push(
+        ...redirectedInstalls(before, after).map(
+          (f) => `${path}: "${f}" may not be changed (it can install packages past the gate)`,
+        ),
       );
     } catch {
-      pkgProblems.push('package.json is not valid JSON after the edit');
+      pkgProblems.push(`${path} is not valid JSON after the edit`);
     }
   }
   const problems = [
     ...applied.blockedPaths.map((b) => `blocked path ${b.path}: ${b.reason}`),
     ...contentFindings.map((f) => `blocked content in ${f.path}:${f.line}: ${f.rule}`),
+    ...redirects,
     ...applied.errors,
     ...pkgProblems,
   ];
   const verdict: PatchVerdict =
-    applied.blockedPaths.length > 0 || contentFindings.length > 0
+    applied.blockedPaths.length > 0 || contentFindings.length > 0 || redirects.length > 0
       ? 'blocked'
       : applied.errors.length > 0 || pkgProblems.length > 0
         ? 'malformed'

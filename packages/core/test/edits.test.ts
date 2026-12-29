@@ -13,6 +13,23 @@ const files: Record<string, string> = {
 };
 const read = (p: string) => files[p];
 
+describe('the dependency gate sees every way to add a package', () => {
+  const create = (path: string, json: object) =>
+    validatePatch(
+      `NEW FILE: ${path}\n<<<<<<< CONTENT\n${JSON.stringify(json)}\n>>>>>>> END\n`,
+      read,
+    );
+  it('a nested package.json', () => {
+    const v = create('packages/a/package.json', { dependencies: { 'left-padd': '^1.0.0' } });
+    expect(v.addedDependencies.map((d) => d.name)).toEqual(['left-padd']);
+  });
+  it.each(['overrides', 'resolutions', 'workspaces'])('%s are refused', (field) => {
+    const v = create('packages/a/package.json', { [field]: { zod: 'npm:evil@1.0.0' } });
+    expect(v.verdict).toBe('blocked');
+    expect(v.problems.join()).toContain(field);
+  });
+});
+
 describe('parseEdits', () => {
   it('parses replace, create and delete with commentary around them', () => {
     const r = parseEdits(`Here is the fix.

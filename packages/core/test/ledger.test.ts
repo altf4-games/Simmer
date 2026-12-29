@@ -8,6 +8,7 @@ import {
   recordDailyRequestReadout,
   recordHttp,
   recordModelListCheck,
+  recordRefusedUntil,
   remaining,
 } from '../src/ledger/index.ts';
 import { fixture, half, handle, shippedRegistry } from './helpers.ts';
@@ -243,7 +244,7 @@ describe('tier removal', () => {
     expect(recordModelListCheck(ledger, gemini, false, T0)).toBe(true);
     expect(findRow(ledger, gemini)?.status).toBe('removed_suspected');
   });
-  it('402 is never retried as a 429: no exhausted_until is set', () => {
+  it('402 is never retried as a 429: Retry-After is ignored and it rests until another day', () => {
     const ledger = emptyLedger();
     const r = recordHttp(
       ledger,
@@ -253,7 +254,44 @@ describe('tier removal', () => {
       half,
     );
     expect(r.outcome).toBe('tier_removed');
-    expect(findRow(ledger, groq)?.exhausted_until).toBeNull();
+    const row = findRow(ledger, groq)!;
+    expect(row.consecutive_429).toBe(0);
+    expect(row.status).toBe('degraded');
+    // Not five seconds later: the confirming look has to be on a different UTC day.
+    expect(row.exhausted_until).toBe('2026-12-14T00:00:00.000Z');
+  });
+});
+
+describe('failures that are not limits still take the model out of routing for a while', () => {
+  const at = (status: number, body = '') => {
+    const ledger = emptyLedger();
+    const r = recordHttp(ledger, groq, { status, headers: {}, body }, T0, half);
+    return { r, ledger, until: Date.parse(findRow(ledger, groq)!.exhausted_until!) - T0 };
+  };
+  it('a rejected key rests an hour, a rejected request 15 minutes', () => {
+    expect(at(401).until).toBe(3600_000);
+    expect(at(400).until).toBe(15 * 60_000);
+    expect(at(413).until).toBe(15 * 60_000);
+  });
+  it('no answer at all (offline) is transient and backs off further each time', () => {
+    const { r, ledger, until } = at(0);
+    expect(r.outcome).toBe('transient');
+    let last = until;
+    for (let i = 0; i < 4; i++) {
+      recordHttp(ledger, groq, { status: 0, headers: {}, body: '' }, T0, half);
+      const next = Date.parse(findRow(ledger, groq)!.exhausted_until!) - T0;
+      expect(next).toBeGreaterThan(last);
+      last = next;
+    }
+    recordHttp(ledger, groq, { status: 200, headers: {}, body: '', tokensUsed: 1 }, T0, half);
+    expect(findRow(ledger, groq)?.consecutive_transient).toBe(0);
+  });
+  it('a refusal by the proxy is remembered, and never shortens a longer wait', () => {
+    const ledger = emptyLedger();
+    recordRefusedUntil(ledger, groq, T0 + 60_000, 'tpm', T0);
+    expect(admit(ledger, groq, { tokens: 1 }, T0)).toMatchObject({ until: T0 + 60_000 });
+    recordRefusedUntil(ledger, groq, T0 + 1_000, 'rpm', T0);
+    expect(admit(ledger, groq, { tokens: 1 }, T0)).toMatchObject({ until: T0 + 60_000 });
   });
 });
 

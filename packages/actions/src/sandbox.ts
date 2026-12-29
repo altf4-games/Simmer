@@ -6,9 +6,8 @@ import { BRAND } from '@simmer/core';
 /**
  * The test sandbox (CLAUDE.md §6): no network, read-only root, no capabilities, no new privileges,
  * CPU/memory/pids/time limits. Dependencies are mounted read-only. No secrets are passed in.
- *
- * UNVERIFIED: that `--network none` behaves as designed on GitHub-hosted runners. The
- * phase0-docker workflow proves it; until it has run, docs/verified-facts.md says unknown.
+ * `--network none` was proven on a GitHub-hosted runner by the phase0-docker workflow on
+ * 2026-12-14 (docs/verified-facts.md).
  */
 export interface SandboxSpec {
   workspace: string;
@@ -19,6 +18,10 @@ export interface SandboxSpec {
   pids?: number;
   /** Host user to run as; defaults to the current process's. */
   user?: { uid: number; gid: number };
+  /** Container name, so a run that outlives its time limit can be killed. */
+  name?: string;
+  /** Wall clock inside the container: holds even if this process dies. */
+  seconds?: number;
 }
 
 /** Writable cache folders inside the otherwise read-only node_modules (created by prepare). */
@@ -48,6 +51,8 @@ export function dockerArgs(spec: SandboxSpec): string[] {
   return [
     'run',
     '--rm',
+    '--init',
+    ...(s.name ? ['--name', s.name] : []),
     '--network',
     'none',
     '--read-only',
@@ -81,6 +86,7 @@ export function dockerArgs(spec: SandboxSpec): string[] {
     '-e',
     'NODE_OPTIONS=--max-old-space-size=1536',
     s.image,
+    ...(s.seconds ? ['timeout', '-s', 'KILL', String(s.seconds)] : []),
     ...s.command,
   ];
 }
@@ -215,25 +221,33 @@ export function dockerAvailable(): boolean {
  * SIMMER_UNSAFE_NO_SANDBOX=1 is set (local development only; CI never sets it).
  */
 export function runSandboxed(
-  s: SandboxSpec,
+  spec: SandboxSpec,
   timeoutMs: number,
   env: NodeJS.ProcessEnv = process.env,
 ): SandboxResult {
+  const s = { ...spec, workspace: resolve(spec.workspace) };
   if (dockerAvailable()) {
     // As root on the host, the container still runs as 1000: let it write the disposable copy.
     if ((s.user?.uid ?? process.getuid?.()) === 0) {
       spawnSync('chmod', ['-R', 'a+rwX', s.workspace], { stdio: 'ignore' });
     }
-    const r = spawnSync('docker', dockerArgs(s), {
+    const name = `${BRAND.bin}-test-${process.pid}-${Date.now()}`;
+    const seconds = Math.max(1, Math.ceil(timeoutMs / 1000));
+    const started = Date.now();
+    const r = spawnSync('docker', dockerArgs({ ...s, name, seconds }), {
       encoding: 'utf8',
-      timeout: timeoutMs,
+      // The limit inside the container ends the run; this one is for a client that hangs. SIGTERM
+      // would be passed on to the container and ignored there, so the client is killed outright.
+      timeout: timeoutMs + 15_000,
+      killSignal: 'SIGKILL',
       maxBuffer: 32 * 1024 * 1024,
     });
+    if (r.error) spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore', timeout: 30_000 });
     return {
       exitCode: r.status ?? 1,
       stdout: r.stdout ?? '',
       stderr: r.stderr ?? '',
-      timedOut: r.error?.message.includes('ETIMEDOUT') ?? false,
+      timedOut: !!r.error || (r.status === 137 && Date.now() - started >= timeoutMs),
       sandboxed: true,
     };
   }
@@ -248,6 +262,7 @@ export function runSandboxed(
       {
         encoding: 'utf8',
         timeout: timeoutMs,
+        killSignal: 'SIGKILL',
         maxBuffer: 32 * 1024 * 1024,
         env: {
           PATH: process.env.PATH ?? '/usr/bin:/bin',
@@ -259,7 +274,7 @@ export function runSandboxed(
       exitCode: r.status ?? 1,
       stdout: r.stdout ?? '',
       stderr: r.stderr ?? '',
-      timedOut: r.signal === 'SIGTERM',
+      timedOut: r.signal === 'SIGKILL',
       sandboxed: true,
     };
   }
@@ -278,6 +293,7 @@ export function runSandboxed(
     cwd: s.workspace,
     encoding: 'utf8',
     timeout: timeoutMs,
+    killSignal: 'SIGKILL',
     maxBuffer: 32 * 1024 * 1024,
     env: { PATH: env.PATH ?? '', HOME: s.workspace, CI: '1' },
   });
@@ -285,7 +301,7 @@ export function runSandboxed(
     exitCode: r.status ?? 1,
     stdout: r.stdout ?? '',
     stderr: r.stderr ?? '',
-    timedOut: r.signal === 'SIGTERM',
+    timedOut: r.signal === 'SIGKILL',
     sandboxed: false,
   };
 }

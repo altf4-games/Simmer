@@ -105,6 +105,16 @@ export function nextMonthStart(now: number, tz: string): number {
   return zonedTimeToInstant(tz, p.year, p.month + 1, 1);
 }
 
+/**
+ * The "night" an instant belongs to, as the local date on which that night started: anything before
+ * local noon belongs to the day before.
+ */
+export function nightOf(now: number, tz: string): string {
+  const local = new Date(now + tzOffset(now, tz));
+  if (local.getUTCHours() < 12) local.setUTCDate(local.getUTCDate() - 1);
+  return local.toISOString().slice(0, 10);
+}
+
 /** Parse a Go-style duration as sent by OpenAI-compatible APIs: "1m30.5s", "6ms", "2h", "45s". */
 export function parseGoDuration(text: string): number | null {
   const s = text.trim();

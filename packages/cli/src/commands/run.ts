@@ -2,6 +2,8 @@ import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { BRAND, SHIPPED_REGISTRY } from '@simmer/core';
 import {
+  channelsFrom,
+  keysPresent,
   loadWorkspace,
   runGenerate,
   runPlan,
@@ -190,6 +192,11 @@ async function loop(
       outDir: p.out,
       now: Date.now(),
       pushRemote: false,
+      keysPresent: keysPresent(
+        loadWorkspace(root, p.state, SHIPPED_REGISTRY).registry,
+        process.env,
+      ),
+      channels: channelsFrom(root, process.env),
       onContinue: () => undefined,
     });
     if (d.kind === 'attempt' || r.continue)

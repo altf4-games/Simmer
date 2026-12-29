@@ -1,13 +1,15 @@
 import type { ChatMessage, HttpRequestSpec, Usage } from './types.ts';
 
-/** Anthropic Messages API. The system prompt is a top-level field, not a message. */
+/**
+ * Anthropic Messages API. The system prompt is a top-level field, not a message. No sampling
+ * parameters: current Claude models answer HTTP 400 to `temperature` (migration guide, 2026-12-29).
+ */
 export function buildAnthropicRequest(opts: {
   baseUrl: string;
   apiKey: string;
   model: string;
   messages: ChatMessage[];
   maxTokens: number;
-  temperature?: number;
 }): HttpRequestSpec {
   const system = opts.messages
     .filter((m) => m.role === 'system')
@@ -27,7 +29,6 @@ export function buildAnthropicRequest(opts: {
     body: JSON.stringify({
       model: opts.model,
       max_tokens: opts.maxTokens,
-      temperature: opts.temperature ?? 0.2,
       ...(system ? { system } : {}),
       messages,
     }),

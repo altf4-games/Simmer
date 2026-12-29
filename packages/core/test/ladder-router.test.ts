@@ -122,6 +122,15 @@ describe('ladder', () => {
     });
   });
 
+  it('waiting out limits never uses up the caps; rejected requests do', () => {
+    const wait = { ...failed('groq/x', 'first', 90_000), result: 'error', error_kind: 'wait' };
+    const s = (error_kind: 'wait' | 'rejected') =>
+      story('S01', {
+        attempts: Array.from({ length: 12 }, () => ({ ...wait, error_kind }) as never),
+      });
+    expect(nextStep(s('wait'), config())).toMatchObject({ action: 'attempt', rung: 'first' });
+    expect(nextStep(s('rejected'), config())).toMatchObject({ action: 'park' });
+  });
   it('parks after repeated blocked (forbidden path / unknown package) attempts', () => {
     const b = { ...failed('m', 'first'), result: 'blocked' as const };
     const s = story('S01', { attempts: [b, { ...b, rung: 'retry_same' }] });
@@ -183,7 +192,11 @@ describe('router', () => {
   });
 
   it('paid models with unknown price are refused', () => {
-    const d = route(reg, emptyLedger(), config(paid), { ...req, kinds: ['paid_api'] }, T0);
+    const unpriced = reg.map((p) => ({
+      ...p,
+      models: p.models.map((m) => ({ ...m, price_usd_per_mtok: null })),
+    }));
+    const d = route(unpriced, emptyLedger(), config(paid), { ...req, kinds: ['paid_api'] }, T0);
     expect(d).toMatchObject({ kind: 'none' });
     if (d.kind === 'none') expect(d.reasons.join()).toMatch(/price unknown/);
   });

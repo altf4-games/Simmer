@@ -64,7 +64,8 @@ export function nextStep(
   skip: ReadonlySet<Rung> = new Set(),
 ): LadderStep {
   // Only this round counts: a manual retry starts the ladder (and its caps) again.
-  const round = story.attempts.slice(story.retry_from);
+  // Waiting out a limit is not an attempt: six 429s in a row used to park a healthy story.
+  const round = countedRound(story);
   const attempts = round.filter((a) => a.result !== 'error');
   const tokens = round.reduce((s, a) => s + a.tokens_in + a.tokens_out, 0);
   const claudeOn = config.claude.mode !== 'off';
@@ -117,6 +118,13 @@ export function nextStep(
     : { action: 'park', reason: 'every rung of the ladder failed' };
 }
 
+/** Attempts of this round that count towards the per-story caps: everything except waits. */
+function countedRound(story: Story): Story['attempts'] {
+  return story.attempts
+    .slice(story.retry_from)
+    .filter((a) => !(a.result === 'error' && a.error_kind === 'wait'));
+}
+
 function depth(story: Story): number {
   // Split children carry a letter suffix: S07a is depth 1, S07ab depth 2.
   const m = /^S\d+([a-z]*)$/.exec(story.id);
@@ -132,7 +140,7 @@ export function canSplit(story: Story, config: Config): boolean {
 }
 
 function capReason(story: Story, config: Config, tokens: number): string {
-  if (story.attempts.length - story.retry_from >= config.caps.max_attempts_per_story) {
+  if (countedRound(story).length >= config.caps.max_attempts_per_story) {
     return `hit the cap of ${config.caps.max_attempts_per_story} attempts`;
   }
   return `hit the per-story token cap (${tokens} of ${config.caps.max_tokens_per_story})`;

@@ -13,6 +13,18 @@ describe('docker sandbox user', () => {
     expect(containerUser({ uid: 0, gid: 0 })).toBe('1000:1000');
   });
 
+  it('has a name to kill it by and a time limit of its own inside the container', () => {
+    const args = dockerArgs({ ...spec, name: 'simmer-test-1', seconds: 600 });
+    expect(args[args.indexOf('--name') + 1]).toBe('simmer-test-1');
+    expect(args.slice(args.indexOf(spec.image) + 1)).toEqual([
+      'timeout',
+      '-s',
+      'KILL',
+      '600',
+      'true',
+    ]);
+  });
+
   it('keeps the isolation flags', () => {
     const args = dockerArgs(spec);
     for (const f of ['--read-only', '--cap-drop', 'no-new-privileges', '--pids-limit'])

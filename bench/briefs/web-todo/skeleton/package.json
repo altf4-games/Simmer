@@ -1,0 +1,12 @@
+{
+  "name": "web-todo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "jsdom": "^31",
+    "vitest": "^5"
+  }
+}

@@ -175,3 +175,19 @@ A cookie clicker parked two stories in a row for reasons no model could fix by t
 ## 2026-12-14: the test container is Debian, not Alpine
 
 Dependencies are installed on the Ubuntu runner, then mounted read-only into the network-less test container. On `node:22-alpine` (musl) rollup's native module, which vitest needs, fails to load, so the first real Actions run could not test anything. The image is now `node:22-bookworm-slim` (glibc), and a test keeps the workflow's `docker pull` and the stage's image the same.
+
+## 2026-12-29: waits are not attempts
+
+Attempts with result `error` now carry `error_kind`. `wait` (a limit, an outage, a bad key, a removed model) never counts towards a story's caps; `rejected` (a request the provider will not take, a timeout, a `claude` that will not start) does, so nothing is retried for ever. Every failure also takes the model out of routing for a while: 15 minutes for a refused request, an hour for a rejected key, until the next UTC day for a possibly removed model, and a growing backoff for outages.
+
+## 2026-12-29: unknown cost counts as the worst case
+
+A paid call with no answer, or a 5xx without a usage readout, is recorded at its worst-case cost, because the provider may have billed it. 4xx, 503 and 529 count as $0. This can stop paid work early after a bad connection; the other way round a flaky network would get past the caps. Worst cases also assume 1.5 times the estimated input tokens, since Claude's newer tokenizer makes more tokens from the same text.
+
+## 2026-12-29: the model may not change overrides, resolutions or workspaces
+
+These `package.json` fields make npm install packages the dependency gate never sees. A patch that changes them is blocked, and dependencies added in any `package.json`, not only the root one, go through the gate.
+
+## 2026-12-29: `stop_before` applies to the Claude subscription only
+
+It was documented as stopping all new work but was never enforced. Its purpose is the user's own morning quota, which free API keys do not share, so free models keep going after it.

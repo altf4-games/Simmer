@@ -8,9 +8,11 @@ import {
   type ChatMessage,
   type Config,
   estimateTokens,
+  paidInputTokens,
   type Ledger,
   type ModelRef,
   parseAnthropicResponse,
+  parseDailyRequests,
   parseOpenAiResponse,
   redactKeys,
   reserve,
@@ -45,6 +47,10 @@ export interface CallOutput {
   ok: boolean;
   /** Refused before sending: no request was made and nothing was spent. */
   refused: string | null;
+  /** When a refused call could go through (ms), if waiting helps. */
+  refusedUntil: number | null;
+  /** The call ran into our own time limit. */
+  timedOut: boolean;
   status: number;
   headers: Record<string, string>;
   /** Response body excerpt with any key redacted (for the ledger's 429 classification). */
@@ -66,6 +72,8 @@ export async function callModel(input: CallInput): Promise<CallOutput> {
   const base: CallOutput = {
     ok: false,
     refused: null,
+    refusedUntil: null,
+    timedOut: false,
     status: 0,
     headers: {},
     body: '',
@@ -75,7 +83,11 @@ export async function callModel(input: CallInput): Promise<CallOutput> {
     reservation: null,
     error: null,
   };
-  const refuse = (why: string): CallOutput => ({ ...base, refused: why });
+  const refuse = (why: string, until: number | null = null): CallOutput => ({
+    ...base,
+    refused: why,
+    refusedUntil: until,
+  });
 
   if (ref.provider.compat === 'claude_code_cli')
     return refuse('claude_code_cli is not called through the HTTP proxy');
@@ -90,13 +102,14 @@ export async function callModel(input: CallInput): Promise<CallOutput> {
     { tokens: worstTokens },
     input.now,
   );
-  if (!adm.ok) return refuse(`ledger refuses ${ref.key}: ${adm.reasons.join('; ')}`);
+  if (!adm.ok) return refuse(`ledger refuses ${ref.key}: ${adm.reasons.join('; ')}`, adm.until);
 
   let reservation: string | null = null;
+  let worst = 0;
   if (ref.provider.kind === 'paid_api') {
     const price = ref.model.price_usd_per_mtok;
     if (!price) return refuse(`${ref.key} has no recorded price; paid calls need one`);
-    const worst = worstCaseUsd(price, promptTokens, input.maxTokens);
+    worst = worstCaseUsd(price, paidInputTokens(promptTokens), input.maxTokens);
     const d = checkBudget(
       input.ledger,
       config.budget,
@@ -139,7 +152,13 @@ export async function callModel(input: CallInput): Promise<CallOutput> {
         });
 
   const f = input.fetchImpl ?? fetch;
+  /** Settle the reservation and return what the ledger must count. */
+  const settled = (usd: number): number => {
+    if (reservation) settle(input.ledger, reservation, usd, new Date(input.now).toISOString());
+    return reservation ? usd : 0;
+  };
   let res: Response;
+  let raw: string;
   try {
     res = await f(spec.url, {
       method: spec.method,
@@ -147,11 +166,16 @@ export async function callModel(input: CallInput): Promise<CallOutput> {
       body: spec.body,
       signal: AbortSignal.timeout(input.timeoutMs ?? 240_000),
     });
+    raw = await res.text();
   } catch (e) {
+    // The provider may have done (and billed) the work before the connection broke or timed out:
+    // count the worst case, or a flaky network would be a way around the caps.
     return {
       ...base,
       reservation,
+      usd: settled(worst),
       status: 0,
+      timedOut: (e as Error).name === 'TimeoutError',
       error: redactKeys(`request failed: ${(e as Error).message}`, { knownSecrets: [input.key] }),
     };
   }
@@ -159,18 +183,21 @@ export async function callModel(input: CallInput): Promise<CallOutput> {
   res.headers.forEach((v, k) => {
     if (RATE_HEADER.test(k)) headers[k.toLowerCase()] = v;
   });
-  const raw = await res.text();
   const body = redactKeys(raw, { knownSecrets: [input.key] });
   const parsed =
     ref.provider.compat === 'anthropic' ? parseAnthropicResponse(raw) : parseOpenAiResponse(raw);
-  let usd = 0;
-  if (reservation && ref.model.price_usd_per_mtok) {
-    // Settle at actual usage when known, else keep the worst case reserved.
-    usd = parsed.usage
-      ? actualUsd(ref.model.price_usd_per_mtok, parsed.usage.input, parsed.usage.output)
-      : worstCaseUsd(ref.model.price_usd_per_mtok, promptTokens, input.maxTokens);
-    settle(input.ledger, reservation, usd, new Date(input.now).toISOString());
-  }
+  // Actual usage when known. A request turned away before any work (4xx, or 503/529 overload)
+  // costs nothing; anything else without a usage readout counts as the worst case.
+  const turnedAway =
+    (res.status >= 400 && res.status < 500) || res.status === 503 || res.status === 529;
+  const price = ref.model.price_usd_per_mtok;
+  const usd = settled(
+    parsed.usage && price
+      ? actualUsd(price, parsed.usage.input, parsed.usage.output)
+      : turnedAway
+        ? 0
+        : worst,
+  );
   // A patch sent as a tool call (gpt-oss's built-in apply_patch) is still the model's answer.
   // Groq reports it as HTTP 400 tool_use_failed; the generation happened and used quota, so it is
   // treated as a completed call and marked as recovered.
@@ -189,4 +216,24 @@ export async function callModel(input: CallInput): Promise<CallOutput> {
     usd,
     reservation,
   };
+}
+
+/**
+ * OpenRouter's `/key` endpoint: how many free requests are left today, for the whole account.
+ * Read in the generate job because it needs the key; only the three numbers leave it.
+ */
+export async function readDailyRequests(
+  baseUrl: string,
+  key: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ used: number; limit: number; remaining: number } | null> {
+  try {
+    const r = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/key`, {
+      headers: { authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    return r.ok ? parseDailyRequests(await r.text()) : null;
+  } catch {
+    return null; // a missing readout only means local counters are used
+  }
 }

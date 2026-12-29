@@ -1,6 +1,7 @@
 import { BRAND } from './brand.ts';
 import type { Ledger } from './ledger/schema.ts';
 import { spend } from './ledger/money.ts';
+import { nightOf } from './time.ts';
 import type { State } from './state.ts';
 import { blockedByParked, progress, type Story } from './stories.ts';
 
@@ -42,7 +43,9 @@ export function renderReport(r: ReportInput): string {
   const passed = leaves.filter((s) => s.status === 'passed');
   const pending = leaves.filter((s) => s.status === 'pending' || s.status === 'in_progress');
   const tonight = r.stories.flatMap((s) =>
-    s.attempts.filter((a) => a.at?.startsWith(r.night) ?? false).map((a) => ({ s, a })),
+    s.attempts
+      .filter((a) => a.at !== undefined && nightOf(Date.parse(a.at), r.timezone) === r.night)
+      .map((a) => ({ s, a })),
   );
   const money = spend(r.ledger, r.night, null);
   const removed = r.ledger.rows.filter((x) => x.status !== 'ok');
@@ -116,7 +119,7 @@ export function renderReport(r: ReportInput): string {
           : `last HTTP ${last.http}`
         : 'no detail';
       out.push(
-        `- ${x.provider}/${x.model} is **${what}** (${plural(x.removal_hits.length, 'hit')}, ${lastText}). It is no longer routed.`,
+        `- ${x.provider}/${x.model} is **${what}** (${plural(x.removal_hits.length, 'hit')}, ${lastText}). ${x.status === 'removed_suspected' ? 'It is no longer routed.' : 'It is tried once more on another day.'}`,
       );
     }
     out.push('');

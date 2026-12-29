@@ -6,7 +6,7 @@ import {
   rankFiles,
   requestBudget,
 } from '../src/loop/prompt.ts';
-import { decideTick, inWindow, nextLocal } from '../src/loop/tick.ts';
+import { decideTick, inWindow, nextLocal, subscriptionOpensAt } from '../src/loop/tick.ts';
 import { emptyState } from '../src/state.ts';
 import { config, failed, story } from './fixtures.ts';
 import { half, handle, shippedRegistry } from './helpers.ts';
@@ -171,6 +171,131 @@ describe('decideTick', () => {
     const state = { ...emptyState(), counters: { ...emptyState().counters, ticks_tonight: 80 } };
     const d = decideTick(input({ state }));
     expect(d).toMatchObject({ kind: 'sleep' });
+  });
+  it('a tick count from last night does not make tonight sleep too', () => {
+    const counters = { ...emptyState().counters, ticks_tonight: 80 };
+    const last = { ...emptyState(), night_id: '2026-12-12', counters };
+    expect(decideTick(input({ state: last }))).toMatchObject({ kind: 'attempt' });
+    const same = { ...last, night_id: '2026-12-13' };
+    expect(decideTick(input({ state: same }))).toMatchObject({ kind: 'sleep' });
+  });
+  it('a retry whose model rests for long moves to another model instead of sleeping', () => {
+    const ledger = emptyLedger();
+    const rest = (s: string) =>
+      recordHttp(
+        ledger,
+        handle(reg, 'groq/openai/gpt-oss-20b'),
+        { status: 429, headers: { 'retry-after': s }, body: '' },
+        T0,
+        half,
+      );
+    const stories = [story('S01', { attempts: [failed('groq/openai/gpt-oss-20b', 'first')] })];
+    rest('60');
+    expect(decideTick(input({ ledger, stories }))).toMatchObject({ kind: 'sleep' });
+    rest('36000');
+    const d = decideTick(input({ ledger, stories }));
+    expect(d).toMatchObject({ kind: 'attempt', rung: 'stronger_free' });
+    expect(d.kind === 'attempt' && d.ref.key).not.toBe('groq/openai/gpt-oss-20b');
+  });
+  it('a story that failed for real is parked when no rung above has a model', () => {
+    const only = reg
+      .filter((p) => p.id === 'groq')
+      .map((p) => ({ ...p, models: p.models.filter((m) => m.id === 'openai/gpt-oss-20b') }));
+    const attempts = [
+      failed('groq/openai/gpt-oss-20b', 'first'),
+      failed('groq/openai/gpt-oss-20b', 'retry_same'),
+    ];
+    const s = story('S01', { size_class: 'XS', attempts });
+    expect(decideTick(input({ registry: only, stories: [s, story('S02')] }))).toMatchObject({
+      kind: 'park',
+    });
+  });
+
+  describe('paid rungs', () => {
+    const priced = reg.map((p) =>
+      p.kind !== 'paid_api'
+        ? p
+        : {
+            ...p,
+            models: p.models.map((m) => ({
+              ...m,
+              // Illustrative numbers for the test, not real prices.
+              price_usd_per_mtok: {
+                input: 1,
+                output: 5,
+                verified: { date: '2026-12-13', source: 'test', confidence: 'low' as const },
+              },
+            })),
+          },
+    );
+    const paid = (budget: object, over: object = {}) =>
+      input({
+        registry: priced,
+        keysPresent: ['anthropic', 'groq'],
+        config: config({ policy: 'paid_only', budget, ...over }),
+      });
+    const spent = (usd: number) => ({
+      ...emptyLedger(),
+      money: [
+        {
+          id: 'a',
+          at: new Date(T0).toISOString(),
+          provider: 'anthropic',
+          model: 'm',
+          story: 'S09',
+          night: '2026-12-13',
+          usd,
+          kind: 'actual' as const,
+        },
+      ],
+    });
+    it('attempts within budget', () => {
+      const d = decideTick(paid({ per_night_usd: 5, total_usd: 20, per_story_usd: 2 }));
+      expect(d).toMatchObject({ kind: 'attempt', ref: { provider: { id: 'anthropic' } } });
+    });
+    it("sleeps until the next night when tonight's money is gone", () => {
+      const i = paid({ per_night_usd: 5, total_usd: 20, per_story_usd: 2 });
+      const d = decideTick({ ...i, ledger: spent(4.5) as never });
+      expect(d).toMatchObject({ kind: 'sleep', reason: expect.stringMatching(/paid calls/) });
+    });
+    it('is blocked with the reason, not looping, when the total is gone', () => {
+      const i = paid({ per_night_usd: 5, total_usd: 5, per_story_usd: 2 });
+      const d = decideTick({ ...i, ledger: spent(4.5) as never });
+      expect(d).toMatchObject({ kind: 'blocked', reason: expect.stringMatching(/paid calls/) });
+    });
+    it('free_first with wait_vs_pay: wait never pays to skip a wait', () => {
+      const ledger = emptyLedger();
+      for (const m of ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'])
+        recordHttp(
+          ledger,
+          handle(reg, `groq/${m}`),
+          { status: 429, headers: { 'retry-after': '36000' }, body: '' },
+          T0,
+          half,
+        );
+      const budget = { per_night_usd: 5, total_usd: 20, per_story_usd: 2 };
+      const stories = [story('S01', { attempts: [failed('groq/openai/gpt-oss-20b', 'first')] })];
+      const i = { ...paid(budget, { policy: 'free_first', wait_vs_pay: 'wait' }), ledger, stories };
+      expect(decideTick(i)).toMatchObject({ kind: 'sleep' });
+      const pay = config({ policy: 'free_first', wait_vs_pay: 'pay_if_cheaper', budget });
+      expect(decideTick({ ...i, config: pay })).toMatchObject({
+        kind: 'attempt',
+        ref: { provider: { id: 'anthropic' } },
+      });
+    });
+  });
+
+  it('the subscription stays closed between stop_before and night_starts', () => {
+    const c = config({
+      schedule: { timezone: 'UTC', night_starts: '22:00', stop_before: '05:00' },
+      policy: 'free_first',
+      budget: { per_night_usd: 1, total_usd: 1, per_story_usd: 1 },
+      claude: { mode: 'local', quiet_hours: ['23:00', '08:00'] },
+    });
+    const at = (hm: string) => Date.parse(`2026-12-13T${hm}:00Z`);
+    expect(subscriptionOpensAt(c, at('02:00'))).toBeNull();
+    expect(subscriptionOpensAt(c, at('06:00'))).toBe(at('23:00'));
+    expect(subscriptionOpensAt(c, at('12:00'))).toBe(at('23:00'));
   });
   it('retry_same reuses the previous model', () => {
     const s = story('S01', { attempts: [failed('groq/qwen/qwen3.8-27b', 'first')] });

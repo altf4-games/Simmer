@@ -39,6 +39,14 @@ export const GenerateOut = z.object({
   model: z.string(),
   rung: z.string(),
   refused: z.string().nullable(),
+  /** When a refused call could go through, if waiting helps. */
+  refused_until: z.string().nullable().default(null),
+  timed_out: z.boolean().default(false),
+  /** Free requests left today on the whole account (OpenRouter `/key`). */
+  daily_requests: z
+    .object({ used: z.number(), limit: z.number(), remaining: z.number() })
+    .nullable()
+    .default(null),
   status: z.number().int(),
   headers: z.record(z.string(), z.string()),
   body_excerpt: z.string(),
@@ -95,33 +103,5 @@ export function artifactPath(outDir: string, name: keyof typeof ARTIFACTS): stri
   return join(outDir, ARTIFACTS[name]);
 }
 
-/** UTC date used to group a night's work; the report converts to the user's zone. */
-export function nightOf(now: number, tz: string): string {
-  // A "night" is labelled by the local date at which it started: before noon belongs to yesterday.
-  const local = new Date(now + offsetMs(now, tz));
-  if (local.getUTCHours() < 12) local.setUTCDate(local.getUTCDate() - 1);
-  return local.toISOString().slice(0, 10);
-}
-
-function offsetMs(now: number, tz: string): number {
-  const f = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-  const parts = Object.fromEntries(f.formatToParts(new Date(now)).map((p) => [p.type, p.value]));
-  const asUtc = Date.UTC(
-    Number(parts.year),
-    Number(parts.month) - 1,
-    Number(parts.day),
-    Number(parts.hour),
-    Number(parts.minute),
-    Number(parts.second),
-  );
-  return asUtc - Math.floor(now / 1000) * 1000;
-}
+/** Kept here for the stages that import it with the artifact types. */
+export { nightOf } from '@simmer/core';

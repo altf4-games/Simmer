@@ -260,8 +260,8 @@
   key_env: ANTHROPIC_API_KEY
   scope: org
   verified:
-    date: 2026-12-13
-    source: docs.anthropic.com rate limits (header names); prices not yet fetched
+    date: 2026-12-29
+    source: platform.claude.com pricing, models overview and rate limits pages
     confidence: high
   signals:
     header_style: anthropic
@@ -270,18 +270,54 @@
   data_terms: { trains_on_inputs: no, confidence: medium }
   notes: >-
     Limits depend on the organization's usage tier, so none are recorded: the anthropic-ratelimit-*
-    headers are trusted instead. Prices are null until fetched and dated; paid routing refuses a
-    model with an unknown price. Set a monthly spend limit in the Console as well as Simmer's budget.
+    headers are trusted instead. Thinking is always on for Sonnet and Opus 5.6 and is billed as
+    output, inside max_tokens. Set a monthly spend limit in the Console as well as Simmer's budget.
   models:
-    - id: claude-sonnet-5-5
+    - id: claude-sonnet-5-6
       strength: 5
       tiers: [planner, implementer, fixer]
-    - id: claude-opus-5-5
+      context_tokens: 1000000
+      max_output_tokens: 128000
+      price_usd_per_mtok:
+        input: 2
+        output: 10
+        verified:
+          {
+            date: 2026-12-29,
+            source: 'https://platform.claude.com/docs/en/about-claude/pricing',
+            confidence: high,
+          }
+    - id: claude-opus-5-6
       strength: 5
       tiers: [planner, implementer, fixer]
+      context_tokens: 1000000
+      max_output_tokens: 128000
+      price_usd_per_mtok:
+        input: 4
+        output: 20
+        verified:
+          {
+            date: 2026-12-29,
+            source: 'https://platform.claude.com/docs/en/about-claude/pricing',
+            confidence: high,
+          }
     - id: claude-haiku-5-5
       strength: 3
       tiers: [implementer, fixer]
+      context_tokens: 100000
+      max_output_tokens: 128000
+      price_usd_per_mtok:
+        input: 0.10
+        output: 0.50
+        verified:
+          {
+            date: 2026-12-29,
+            source: 'https://platform.claude.com/docs/en/about-claude/pricing',
+            confidence: high,
+          }
+      notes: >-
+        Prompts over 100K tokens cost five times as much, so the context is capped there on purpose
+        (the model itself takes 1M).
 
 - id: claude-code
   name: Claude Code (your subscription, local)

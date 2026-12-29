@@ -28,6 +28,11 @@ export const Attempt = z.object({
   tests_failed: z.array(z.string()).default([]),
   /** Short failure excerpt fed to the next attempt (never secrets; scanned). */
   failure_excerpt: z.string().nullable().default(null),
+  /**
+   * Only for `error`: `wait` is a limit, an outage or a dropped connection (nothing wrong with the
+   * story, so it never counts towards its caps); `rejected` is a request the provider will not take.
+   */
+  error_kind: z.enum(['wait', 'rejected']).nullable().default(null),
   commit: z.string().nullable(),
   at: z.string().datetime({ offset: true }).optional(),
 });

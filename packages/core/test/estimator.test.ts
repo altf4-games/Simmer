@@ -8,6 +8,7 @@ import {
   logNormal,
   mulberry32,
   observations,
+  paidTokenPrice,
   velocity,
 } from '../src/estimator/index.ts';
 import type { Story } from '../src/stories.ts';
@@ -164,6 +165,7 @@ describe('estimate', () => {
           result: 'pass' as const,
           tests_failed: [],
           failure_excerpt: null,
+          error_kind: null,
           commit: 'c',
         },
       ],
@@ -172,6 +174,31 @@ describe('estimate', () => {
     expect(v.tokens.S.median).toBe(5000);
     expect(v.tokens.S.n).toBe(3);
     expect(v.pass.first!.p).toBeGreaterThan(0.45);
+  });
+});
+
+describe('cost range', () => {
+  const paid = {
+    policy: 'paid_only',
+    budget: { per_night_usd: 5, total_usd: 20, per_story_usd: 2 },
+  };
+  it('is absent on free_only, and without a paid key', () => {
+    expect(paidTokenPrice(reg, config(), ['anthropic'])).toBeNull();
+    expect(paidTokenPrice(reg, config(paid), ['groq'])).toBeNull();
+  });
+  it('shows a range and the cap when a paid model can run', () => {
+    const c = config(paid);
+    const e = estimate({
+      stories: stories(3),
+      velocity: velocity([]),
+      capacity: { tokensPerDay: 1_000_000, models: [], usesGuesses: false },
+      config: c,
+      now: 0,
+      paidUsdPerToken: paidTokenPrice(reg, c, ['anthropic']),
+    });
+    expect(e.usd!.low).toBeGreaterThan(0);
+    expect(e.usd!.high).toBeGreaterThan(e.usd!.low);
+    expect(formatEstimate(e, 'UTC')).toMatch(/\$\d+\.\d\d to \$\d+\.\d\d \(cap \$20\.00\)/);
   });
 });
 
@@ -228,6 +255,7 @@ describe('calibration on replayed runs', () => {
             result: pass ? 'pass' : 'fail',
             tests_failed: [],
             failure_excerpt: null,
+            error_kind: null,
             commit: null,
           });
           if (pass) break;

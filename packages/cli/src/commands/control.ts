@@ -9,6 +9,7 @@ import {
   type Estimate,
   formatEstimate,
   observations,
+  paidTokenPrice,
   renderReport,
   resetsTonight,
   SHIPPED_REGISTRY,
@@ -79,6 +80,7 @@ export function currentEstimate(ws: Workspace, now: number, keys: string[]): Est
     capacity: cap,
     config: ws.config,
     now,
+    paidUsdPerToken: paidTokenPrice(ws.registry, ws.config, keys),
   });
 }
 
@@ -165,9 +167,10 @@ function pushBranches(root: string): boolean {
   }
 }
 
-function dispatch(): boolean {
+function dispatch(root: string): boolean {
   try {
     execFileSync('gh', ['workflow', 'run', `${BRAND.workflowPrefix}tick.yml`], {
+      cwd: root,
       stdio: 'ignore',
       timeout: 30_000,
     });
@@ -201,7 +204,7 @@ export function runStart(opts: { cwd?: string; now?: number; noDispatch?: boolea
     warn(
       `could not push ${BRAND.stateBranch}/${BRAND.workBranch}; push them, then the next scheduled tick starts the build`,
     );
-  if (dispatch()) ok('first tick dispatched. Go to sleep.');
+  if (dispatch(root)) ok('first tick dispatched. Go to sleep.');
   else
     info(
       `Start the first tick from the Actions tab (workflow ${BRAND.workflowPrefix}tick), or wait for the next scheduled run.`,
@@ -235,6 +238,6 @@ export function runResume(opts: { cwd?: string; now?: number; noDispatch?: boole
   commit(statePath, 'resume: kill switch cleared');
   if (opts.noDispatch) return;
   if (pushState(root) === false) return;
-  if (dispatch()) ok('resumed; a tick is running');
+  if (dispatch(root)) ok('resumed; a tick is running');
   else ok('resumed; the next scheduled tick continues the build');
 }

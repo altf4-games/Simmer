@@ -1,0 +1,50 @@
+{
+  "spec_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "stories": [
+    {
+      "id": "S01",
+      "title": "Add tasks",
+      "description": "src/todo.ts exports mount(root: HTMLElement): void. It renders a <form> with <input name=\"new\" aria-label=\"New task\"> and a <ul>. Submitting the form (prevent the default) adds the trimmed text as an <li> with the text in an element of class \"text\", and clears the input. Blank text is ignored. Text is never rendered as HTML.",
+      "depends_on": [],
+      "size_class": "S",
+      "acceptance": ["tests/acceptance/add.test.ts"],
+      "touches": ["src/todo.ts"]
+    },
+    {
+      "id": "S02",
+      "title": "Complete tasks",
+      "description": "Each <li> has a checkbox; ticking it gives the <li> the class \"done\", unticking removes it. An element of class \"count\" shows how many tasks are not done: '0 tasks left', '1 task left', '2 tasks left'.",
+      "depends_on": ["S01"],
+      "size_class": "S",
+      "acceptance": ["tests/acceptance/complete.test.ts"],
+      "touches": ["src/todo.ts"]
+    },
+    {
+      "id": "S03",
+      "title": "Remove tasks",
+      "description": "Each <li> has <button class=\"remove\" aria-label=\"Remove <text>\"> that removes that task only, even when another has the same text. The counter follows.",
+      "depends_on": ["S02"],
+      "size_class": "S",
+      "acceptance": ["tests/acceptance/remove.test.ts"],
+      "touches": ["src/todo.ts"]
+    },
+    {
+      "id": "S04",
+      "title": "Filter tasks",
+      "description": "A <nav> has three buttons, All, Active and Done, in that order. The chosen one has aria-pressed=\"true\", the others \"false\"; All is chosen at first. The list shows only matching tasks and updates at once when a task changes.",
+      "depends_on": ["S03"],
+      "size_class": "M",
+      "acceptance": ["tests/acceptance/filter.test.ts"],
+      "touches": ["src/todo.ts"]
+    },
+    {
+      "id": "S05",
+      "title": "Remember tasks",
+      "description": "Tasks and their done state are saved in localStorage after every change and loaded by mount(). Unreadable saved data means an empty list, not an error.",
+      "depends_on": ["S04"],
+      "size_class": "S",
+      "acceptance": ["tests/acceptance/persist.test.ts"],
+      "touches": ["src/todo.ts"]
+    }
+  ]
+}

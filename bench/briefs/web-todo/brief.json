@@ -1,0 +1,5 @@
+{
+  "title": "A small to-do list web page",
+  "kind": "web",
+  "note": "Five stories in plain DOM code, tested in jsdom, so results compare models rather than framework knowledge."
+}

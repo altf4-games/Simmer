@@ -1,0 +1,50 @@
+{
+  "spec_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "stories": [
+    {
+      "id": "S01",
+      "title": "Create notes",
+      "description": "src/api.ts exports createApi(), which returns an async function (req: Request) => Promise<Response>. Each api keeps its notes in memory. POST /notes with JSON {title, body} answers 201 with JSON {id, title, body}. Ids are numbers starting at 1.",
+      "depends_on": [],
+      "size_class": "S",
+      "acceptance": ["tests/acceptance/create.test.ts"],
+      "touches": ["src/api.ts"]
+    },
+    {
+      "id": "S02",
+      "title": "List and read notes",
+      "description": "GET /notes answers 200 with an array of all notes in creation order. GET /notes/:id answers the note, or 404 with JSON {\"error\":\"not found\"}.",
+      "depends_on": ["S01"],
+      "size_class": "S",
+      "acceptance": ["tests/acceptance/read.test.ts"],
+      "touches": ["src/api.ts"]
+    },
+    {
+      "id": "S03",
+      "title": "Update and delete notes",
+      "description": "PATCH /notes/:id changes only title and body when they are sent (never the id) and answers 200 with the note. DELETE /notes/:id answers 204 with no body. Both answer 404 for an unknown id. Ids are never reused.",
+      "depends_on": ["S02"],
+      "size_class": "S",
+      "acceptance": ["tests/acceptance/update-delete.test.ts"],
+      "touches": ["src/api.ts"]
+    },
+    {
+      "id": "S04",
+      "title": "Validate requests",
+      "description": "title must be a non-blank string: otherwise POST and PATCH answer 400 {\"error\":\"title is required\"} (PATCH only when title is sent). body defaults to ''. Unparseable JSON answers 400 {\"error\":\"invalid JSON\"}. Unknown paths answer 404; an unsupported method on a known path answers 405.",
+      "depends_on": ["S03"],
+      "size_class": "S",
+      "acceptance": ["tests/acceptance/validation.test.ts"],
+      "touches": ["src/api.ts"]
+    },
+    {
+      "id": "S05",
+      "title": "Search and paging",
+      "description": "GET /notes takes q (case-insensitive substring of title or body), limit and offset (whole numbers of 0 or more, else 400). The x-total-count header holds the number of matches before paging.",
+      "depends_on": ["S04"],
+      "size_class": "M",
+      "acceptance": ["tests/acceptance/search.test.ts"],
+      "touches": ["src/api.ts"]
+    }
+  ]
+}

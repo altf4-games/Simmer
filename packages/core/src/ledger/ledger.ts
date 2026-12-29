@@ -47,6 +47,7 @@ export function ensureRow(ledger: Ledger, h: ModelHandle, now: number): LedgerRo
     exhausted_until: null,
     exhausted_reason: null,
     consecutive_429: 0,
+    consecutive_transient: 0,
     last_header_snapshot: null,
     last_429_body_excerpt: null,
     status: 'ok',
@@ -275,6 +276,29 @@ export interface RecordResult {
 const BACKOFF_BASE_MS = 30_000;
 const BACKOFF_MAX_MS = 30 * 60_000;
 
+/** How long a model rests after a request it will not take, so another model gets the story. */
+const REJECTED_REST_MS = 15 * 60_000;
+/** Short enough that a replaced key is picked up the same night. */
+const AUTH_REST_MS = 3600_000;
+
+/** Take a model out of routing until `at`, never shortening a longer wait. */
+function rest(row: LedgerRow, at: number, why: string): void {
+  if (row.exhausted_until && Date.parse(row.exhausted_until) >= at) return;
+  row.exhausted_until = iso(at);
+  row.exhausted_reason = why;
+}
+
+/** The key-holding proxy refused before sending because a limit has no headroom until `until`. */
+export function recordRefusedUntil(
+  ledger: Ledger,
+  h: ModelHandle,
+  until: number,
+  why: string,
+  now: number,
+): void {
+  rest(ensureRow(ledger, h, now), until, why);
+}
+
 function backoff(attempt: number, rng: Rng): number {
   const exp = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** Math.max(0, attempt - 1));
   // Full jitter in [exp/2, exp].
@@ -343,6 +367,7 @@ export function recordHttp(
         );
       row.last_ok = iso(now);
       row.consecutive_429 = 0;
+      row.consecutive_transient = 0;
       if (row.exhausted_until && Date.parse(row.exhausted_until) <= now) {
         row.exhausted_until = null;
         row.exhausted_reason = null;
@@ -367,10 +392,12 @@ export function recordHttp(
       };
     }
     case 'transient': {
+      row.consecutive_transient += 1;
       const retry = parseRetryAfter(res.headers['retry-after'] ?? res.headers['Retry-After'], now);
-      const at = retry ?? now + backoff(1, rng) / 3;
+      const at = retry ?? now + Math.round(backoff(row.consecutive_transient, rng) / 3);
       row.exhausted_until = iso(at);
-      row.exhausted_reason = `transient error HTTP ${res.status}`;
+      row.exhausted_reason =
+        res.status === 0 ? 'no answer from the provider' : `transient error HTTP ${res.status}`;
       return {
         outcome,
         exhaustedUntil: at,
@@ -379,6 +406,7 @@ export function recordHttp(
       };
     }
     case 'too_large':
+      rest(row, now + REJECTED_REST_MS, `request rejected as too large (HTTP ${res.status})`);
       return {
         outcome,
         exhaustedUntil: null,
@@ -391,6 +419,13 @@ export function recordHttp(
       const days = new Set(row.removal_hits.map((x) => x.date));
       const was = row.status;
       row.status = days.size >= 2 ? 'removed_suspected' : 'degraded';
+      // The second look must be on another day; asking again now only burns the story's attempts.
+      if (row.status === 'degraded')
+        rest(
+          row,
+          nextMidnight(now, 'UTC'),
+          `HTTP ${res.status}: possibly removed, checked again tomorrow`,
+        );
       return {
         outcome,
         exhaustedUntil: null,
@@ -399,6 +434,7 @@ export function recordHttp(
       };
     }
     case 'auth':
+      rest(row, now + AUTH_REST_MS, 'key rejected (HTTP 401)');
       return {
         outcome,
         exhaustedUntil: null,
@@ -406,6 +442,7 @@ export function recordHttp(
         message: `${pid}: key rejected (HTTP 401). Check the ${h.provider.key_env ?? 'provider'} secret.`,
       };
     case 'bad_request':
+      rest(row, now + REJECTED_REST_MS, `request rejected (HTTP ${res.status})`);
       return {
         outcome,
         exhaustedUntil: null,
@@ -532,6 +569,22 @@ export function recordDailyRequestReadout(
     at: iso(now),
   };
   row.limits_seen.rpd = { size: readout.limit, source: 'header', at: iso(now) };
+}
+
+/** Parse OpenRouter's `/api/v1/key` body; null when it has no usable daily free-request numbers. */
+export function parseDailyRequests(
+  body: string,
+): { used: number; limit: number; remaining: number } | null {
+  try {
+    const d = (JSON.parse(body) as { data?: { free_model_daily_requests?: unknown } }).data
+      ?.free_model_daily_requests as Record<string, unknown> | undefined;
+    const { used, limit, remaining } = d ?? {};
+    return typeof used === 'number' && typeof limit === 'number' && typeof remaining === 'number'
+      ? { used, limit, remaining }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The earliest instant any of the given models could take this request; null if none ever. */

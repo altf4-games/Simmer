@@ -61,7 +61,11 @@ describe('shipped registry', () => {
   });
 
   it('warns on paid models without prices and on training data terms', () => {
-    const w = registryWarnings(reg, { now: Date.parse('2026-12-14T00:00:00Z') });
+    const unpriced = reg.map((p) => ({
+      ...p,
+      models: p.models.map((m) => ({ ...m, price_usd_per_mtok: null })),
+    }));
+    const w = registryWarnings(unpriced, { now: Date.parse('2026-12-14T00:00:00Z') });
     expect(w.some((x) => x.provider === 'anthropic' && /price unknown/.test(x.message))).toBe(true);
     expect(w.some((x) => x.provider === 'gemini' && /training/.test(x.message))).toBe(true);
   });

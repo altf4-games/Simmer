@@ -27,15 +27,14 @@ the lower malformed-output rate. `score.ts` implements this and is unit-tested.
 
 ## Briefs
 
-| Brief           | Kind | Stories   | Status                                            |
-| --------------- | ---- | --------- | ------------------------------------------------- |
-| `cli-wordcount` | CLI  | 3         | ready; tests checked against a reference solution |
-| CRUD API        | API  | 5 planned | not written yet                                   |
-| small web UI    | UI   | 5 planned | not written yet                                   |
+| Brief           | Kind         | Stories | Status |
+| --------------- | ------------ | ------- | ------ |
+| `cli-wordcount` | CLI          | 3       | ready  |
+| `crud-api`      | API          | 5       | ready  |
+| `web-todo`      | small web UI | 5       | ready  |
 
-The protocol calls for 5 stories across 3 project types. Only the CLI brief exists so far; the other
-two need writing with the same care (tests first, checked against a reference solution that is then
-deleted).
+Each brief's tests were written first and checked against a reference solution, which was then
+deleted. The protocol calls for 5 stories per project type; the CLI brief has 3.
 
 ## Workers
 

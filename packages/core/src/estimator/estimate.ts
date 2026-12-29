@@ -1,5 +1,7 @@
 import type { Config } from '../config.ts';
 import { ladderRungs } from '../loop/ladder.ts';
+import { eligible } from '../loop/router.ts';
+import type { Registry } from '../registry/schema.ts';
 import type { Rung, Story } from '../stories.ts';
 import { DAY, HOUR, iso, nextMidnight } from '../time.ts';
 import type { Capacity } from './capacity.ts';
@@ -160,7 +162,8 @@ export function estimate(input: EstimateInput): Estimate {
     let usd = 0;
     for (const story of work) {
       const v = input.velocity.tokens[story.size_class];
-      const startRung = rungs.findIndex((r) => !story.attempts.some((a) => a.rung === r));
+      const round = story.attempts.slice(story.retry_from).filter((a) => a.result !== 'error');
+      const startRung = rungs.findIndex((r) => !round.some((a) => a.rung === r));
       let passed = false;
       for (let k = Math.max(0, startRung); k < rungs.length && !passed; k++) {
         const rung = rungs[k] as Rung;
@@ -222,6 +225,33 @@ export function estimate(input: EstimateInput): Estimate {
       .map((w) => w.id),
     tokensP50: Math.round(quantile(tokenTotals, 0.5)),
     assumptions,
+  };
+}
+
+/**
+ * What one attempt token costs on the paid models this setup may use, as a range: the cheapest
+ * model with little output to the dearest with a lot. Null when no paid model can run.
+ */
+export function paidTokenPrice(
+  registry: Registry,
+  config: Config,
+  keysPresent: string[],
+): { low: number; high: number } | null {
+  if (config.policy === 'free_only') return null;
+  const prices = eligible(registry, config, {
+    tier: 'implementer',
+    kinds: ['paid_api'],
+    tokens: 0,
+    minStrength: 0,
+    preferStrongest: false,
+    keysPresent,
+  }).refs.flatMap((r) => r.model.price_usd_per_mtok ?? []);
+  if (!prices.length) return null;
+  const mix = (p: { input: number; output: number }, out: number) =>
+    (p.input * (1 - out) + p.output * out) / 1_000_000;
+  return {
+    low: Math.min(...prices.map((p) => mix(p, 0.1))),
+    high: Math.max(...prices.map((p) => mix(p, 0.5))),
   };
 }
 

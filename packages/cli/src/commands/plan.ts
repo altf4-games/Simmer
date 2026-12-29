@@ -384,7 +384,8 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
 
   const stories: Stories = { spec_hash: await specHash(plan.spec), stories: plan.stories };
   writeText(join(p.state, 'spec.md'), plan.spec.endsWith('\n') ? plan.spec : `${plan.spec}\n`);
-  const state = ws.state.started_at ? ws.state : emptyState();
+  // A new plan starts its own counters and caps; only the open pull request carries over.
+  const state = { ...emptyState(), pr_url: ws.state.pr_url };
   state.kill_switch = {
     stopped: true,
     reason: `awaiting approval: review the plan, then run \`${BRAND.bin} start\``,
@@ -394,9 +395,10 @@ export async function runPlanCommand(request: string, opts: PlanOptions): Promis
     stories,
     ledger: ws.ledger,
     state,
-    progress: ws.progress || `# Progress\n\nLessons carried between iterations.\n`,
+    progress: `# Progress\n\nLessons carried between iterations.\n`,
   });
   if (recipe?.notes) writeText(join(p.state, 'guide.md'), `${recipe.notes.trim()}\n`);
+  else rmSync(join(p.state, 'guide.md'), { force: true });
   commit(
     p.state,
     `plan: ${plan.stories.length} stories for "${(recipe?.title ?? request).slice(0, 60)}"`,

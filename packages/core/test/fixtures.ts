@@ -39,6 +39,7 @@ export function failed(
     result: 'fail',
     tests_failed: ['x'],
     failure_excerpt: 'boom',
+    error_kind: null,
     commit: null,
   };
 }

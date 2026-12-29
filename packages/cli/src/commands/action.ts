@@ -1,7 +1,14 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { BRAND, scanForKeys } from '@simmer/core';
-import { loadConfig, runGenerate, runPlan, runPrepare, runPublish, runTest } from '@simmer/actions';
+import {
+  channelsFrom,
+  runGenerate,
+  runPlan,
+  runPrepare,
+  runPublish,
+  runTest,
+} from '@simmer/actions';
 import { CliError } from '../ui.ts';
 
 /**
@@ -88,16 +95,10 @@ export async function runAction(
         outDir: a.out,
         now,
         github: token ? { token, repo } : null,
-        defaultBranch: a.defaultBranch ?? 'main',
+        defaultBranch: a.defaultBranch || 'main',
         pushRemote: true,
         keysPresent: (env[`${BRAND.envPrefix}KEYS_PRESENT`] ?? '').split(',').filter(Boolean),
-        channels: {
-          relayUrl: loadConfig(need(a.config, 'config')).notify.relay_url,
-          pushTopic: env[`${BRAND.envPrefix}PUSH_TOPIC`] || null,
-          ntfyTopic: env[`${BRAND.envPrefix}NTFY_TOPIC`] || null,
-          ntfyServer: env[`${BRAND.envPrefix}NTFY_SERVER`] || undefined,
-          discordWebhook: env[`${BRAND.envPrefix}DISCORD_WEBHOOK`] || null,
-        },
+        channels: channelsFrom(need(a.config, 'config'), env),
         runUrl: env[`${BRAND.envPrefix}RUN_URL`],
       });
       console.log(

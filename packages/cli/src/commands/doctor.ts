@@ -8,7 +8,7 @@ import {
   SHIPPED_REGISTRY,
   versionAtLeast,
 } from '@simmer/core';
-import { loadConfig, loadRegistry } from '@simmer/actions';
+import { loadConfig, loadRegistry, namespaceAvailable } from '@simmer/actions';
 import { PINS_JSON } from '../embedded.ts';
 import { githubRepo, repoRoot } from '../repo.ts';
 import { c, fail, heading, info, ok, warn } from '../ui.ts';
@@ -190,13 +190,16 @@ export function runDoctor(opts: { cwd?: string; now?: number }): DoctorResult {
   }
 
   heading('Sandbox');
-  if (run('docker', ['info', '--format', '{{.ServerVersion}}']) === null)
+  if (run('docker', ['info', '--format', '{{.ServerVersion}}']) !== null)
+    ok('docker is available for local test sandboxing');
+  else if (namespaceAvailable())
+    ok('no docker, but Linux user namespaces work: local tests are sandboxed with those');
+  else
     info(
       c.dim(
         'docker not available here: fine for Actions mode (tests run in Docker on the runner); local mode needs it',
       ),
     );
-  else ok('docker is available for local test sandboxing');
 
   console.log();
   if (failures) fail(`${failures} problem(s) to fix, ${warnings} warning(s)`);

@@ -134,7 +134,7 @@ function emptyRootCommit(root: string): string {
 /** owner/name from the origin remote, when it is a GitHub URL. */
 export function githubRepo(root: string): string | null {
   const url = git(root, ['remote', 'get-url', 'origin'], { allowFail: true });
-  const m = /github\.com[:/]([^/]+\/[^/.]+?)(?:\.git)?$/.exec(url);
+  const m = /github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/.exec(url);
   return m?.[1] ?? null;
 }
 

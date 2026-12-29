@@ -15,13 +15,17 @@ import {
   nextProbeAt,
   MEDIA_EXTENSIONS,
   observations,
+  paidTokenPrice,
   appendLesson,
   parseClaudeLimit,
+  recordDailyRequestReadout,
   recordHttp,
+  recordRefusedUntil,
   renderReport,
   scanForKeys,
   SHIPPED_REGISTRY,
   splitStory,
+  spend,
   type State,
   type Story,
   validatePatch,
@@ -212,6 +216,24 @@ export async function runPublish(input: PublishInput): Promise<PublishResult> {
   }
   if (state.kill_switch.stopped) cont = false;
 
+  // Tell the user once when spending stops paid work.
+  let budgetAlert: string | null = null;
+  const alertKey = `${night}:budget-note`;
+  if (ledger.money.length && !state.notified[alertKey]) {
+    const s = spend(ledger, night, null);
+    const hit = (
+      [
+        ['tonight', s.night, config.budget.per_night_usd],
+        ['in total', s.total, config.budget.total_usd],
+      ] as const
+    ).find(([, spent, cap]) => cap > 0 && spent >= cap * config.budget.stop_at_fraction);
+    if (hit) {
+      budgetAlert = `Spent $${hit[1].toFixed(2)} ${hit[0]}, ${Math.round((hit[1] / hit[2]) * 100)}% of the $${hit[2].toFixed(2)} cap. Paid calls are off; free models continue.`;
+      state.notified[alertKey] = 'note';
+      note(state, 'action', budgetAlert, input.now);
+    }
+  }
+
   // ETA after every tick.
   let etaLine = 'no estimate yet';
   if (ws.stories) {
@@ -226,7 +248,14 @@ export async function runPublish(input: PublishInput): Promise<PublishResult> {
       Math.max(2000, v.tokens.S.median / 2),
       8 * 60,
     );
-    const e = estimate({ stories, velocity: v, capacity: cap, config, now: input.now });
+    const e = estimate({
+      stories,
+      velocity: v,
+      capacity: cap,
+      config,
+      now: input.now,
+      paidUsdPerToken: paidTokenPrice(ws.registry, config, keys),
+    });
     state.eta_history.push(etaPoint(e, input.now));
     if (state.eta_history.length > 500) state.eta_history.splice(1, state.eta_history.length - 500);
     etaLine = formatEstimate(e, tz);
@@ -237,14 +266,24 @@ export async function runPublish(input: PublishInput): Promise<PublishResult> {
   }
 
   // PR and report.
-  if (input.github && committed) {
+  if (input.github && (committed || (decision.kind === 'done' && !state.pr_url))) {
+    // The work is already pushed: a failure here must not lose this tick's state.
     const url = await ensurePullRequest(
       input.github,
-      input.defaultBranch ?? 'main',
+      input.defaultBranch || 'main',
       `${BRAND.name}: ${ws.spec?.split('\n')[0]?.replace(/^#\s*/, '') ?? 'overnight build'}`,
       `Opened by ${BRAND.name}. The full report is on the \`${BRAND.stateBranch}\` branch in REPORT.md.\n\n${etaLine}`,
-    );
+    ).catch(() => null);
     if (url) state.pr_url = url;
+    else if (!state.notified[`${night}:pr`]) {
+      state.notified[`${night}:pr`] = 'note';
+      note(
+        state,
+        'action',
+        `Could not open the pull request. In the repository's Settings > Actions > General, turn on "Allow GitHub Actions to create and approve pull requests". The code is safe on ${BRAND.workBranch}.`,
+        input.now,
+      );
+    }
   }
   writeText(
     join(input.stateDir, STATE_FILES.report),
@@ -265,6 +304,13 @@ export async function runPublish(input: PublishInput): Promise<PublishResult> {
 
   // Notifications: once per night per kind.
   let notified: string | null = null;
+  if (budgetAlert)
+    notified = await sendOnce(input, state, night, 'budget', {
+      title: `${BRAND.name}: money cap reached`,
+      body: budgetAlert,
+      url: state.pr_url ?? undefined,
+      urgency: 'high',
+    });
   const passed = stories.filter((s) => s.status === 'passed').length;
   const total = stories.filter((s) => s.status !== 'split').length;
   if (decision.kind === 'done') {
@@ -301,7 +347,24 @@ export async function runPublish(input: PublishInput): Promise<PublishResult> {
 
   if (cont) {
     if (input.onContinue) input.onContinue();
-    else if (input.github) await dispatchTick(input.github, input.defaultBranch ?? 'main');
+    else if (input.github) {
+      const sent = await dispatchTick(input.github, input.defaultBranch || 'main').catch(
+        () => false,
+      );
+      if (!sent) {
+        cont = false;
+        summary += '; could not start the next tick, the schedule will';
+        note(
+          state,
+          'warn',
+          'GitHub did not accept the next tick; the scheduled run continues the build.',
+          input.now,
+        );
+        saveState(input.stateDir, { stories: ws.stories, ledger, state, progress: progressMd });
+        commit(input.stateDir, 'state: next tick not dispatched');
+        if (input.pushRemote) push(input.stateDir);
+      }
+    }
   }
   return { summary, continue: cont, committed, notified };
 }
@@ -350,19 +413,35 @@ async function applyAttempt(
     note(
       state,
       'warn',
-      `${story.id}: the generate job produced no output (it may have crashed); the tick will be retried.`,
+      `${story.id}: the generate job produced no output (it may have crashed); the tick is tried again in 15 minutes.`,
       input.now,
     );
+    // Not at once: whatever broke the job would break it again, in a tight loop.
+    state.next_wake = new Date(input.now + 15 * 60_000).toISOString();
+    state.next_wake_reason = 'the generate job produced no output';
     return {
       summary: `${story.id}: no generate output`,
       commit: null,
       lesson: null,
-      continue: true,
+      continue: false,
     };
   }
 
-  // Ledger: every real HTTP outcome teaches the ledger, whatever happened next.
-  if (ref && !gen.refused && gen.status > 0) {
+  // Ledger: every outcome teaches the ledger, whatever happened next. Status 0 is no answer at
+  // all; a subscription limit is recorded below instead.
+  let errorKind: NonNullable<Attempt['error_kind']> = 'rejected';
+  if (ref && gen.refused_until) {
+    errorKind = 'wait';
+    recordRefusedUntil(
+      ledger,
+      { provider: ref.provider, model: ref.model },
+      Date.parse(gen.refused_until),
+      gen.refused ?? 'refused by the ledger',
+      input.now,
+    );
+  }
+  if (gen.limit_event) errorKind = 'wait';
+  if (ref && !gen.refused && !gen.limit_event) {
     const r = recordHttp(
       ledger,
       { provider: ref.provider, model: ref.model },
@@ -375,8 +454,25 @@ async function applyAttempt(
       input.now,
       rng,
     );
+    const waits = ['rate_limited', 'transient', 'auth', 'tier_removed'].includes(r.outcome);
+    // A model that times out, or a `claude` that will not start, may do so every time: those count
+    // towards the story's caps, or it would be retried for ever.
+    if (waits && !gen.timed_out && ref.provider.kind !== 'agent_subscription') errorKind = 'wait';
     if (r.newlyRemoved) note(state, 'action', r.message, input.now);
+    if (r.outcome === 'auth' && !state.notified[`${decision.night}:auth:${ref.provider.id}`]) {
+      state.notified[`${decision.night}:auth:${ref.provider.id}`] = 'note';
+      note(state, 'action', r.message, input.now);
+    }
   }
+  // OpenRouter's free quota is one pool for the whole account.
+  if (ref && gen.daily_requests)
+    for (const model of ref.provider.models)
+      recordDailyRequestReadout(
+        ledger,
+        { provider: ref.provider, model },
+        gen.daily_requests,
+        input.now,
+      );
   if (gen.usd > 0 && gen.reservation && ref) {
     ledger.money.push({
       id: gen.reservation,
@@ -404,11 +500,12 @@ async function applyAttempt(
     run: decision.run_id,
     model: gen.model,
     rung: (decision.rung ?? 'first') as Attempt['rung'],
-    tokens_in: gen.usage?.input ?? gen.prompt_tokens,
+    tokens_in: gen.usage?.input ?? (gen.status >= 200 && gen.status < 300 ? gen.prompt_tokens : 0),
     tokens_out: gen.usage?.output ?? 0,
     usd: gen.usd,
     tests_failed: [],
     failure_excerpt: null,
+    error_kind: null,
     commit: null,
     at: new Date(input.now).toISOString(),
   };
@@ -418,6 +515,7 @@ async function applyAttempt(
     story.attempts.push({
       ...base,
       result: 'error',
+      error_kind: errorKind,
       failure_excerpt: (gen.refused ?? gen.error ?? `HTTP ${gen.status}`).slice(0, 500),
     });
     if (gen.refused?.startsWith('budget:')) {

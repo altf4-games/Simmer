@@ -1,0 +1,5 @@
+{
+  "title": "A notes CRUD API",
+  "kind": "api",
+  "note": "Five stories around one request handler that takes a Request and returns a Response, so no server or port is needed and the tests run with no network."
+}

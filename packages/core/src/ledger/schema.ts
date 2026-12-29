@@ -43,6 +43,8 @@ export const LedgerRow = z.object({
   exhausted_reason: z.string().nullable().default(null),
   /** Consecutive rate-limit hits without a success in between; drives backoff. */
   consecutive_429: z.number().int().nonnegative().default(0),
+  /** Consecutive outages (5xx, dropped connection, shared-pool 429) without a success in between. */
+  consecutive_transient: z.number().int().nonnegative().default(0),
   last_header_snapshot: z.record(z.string(), z.string()).nullable().default(null),
   last_429_body_excerpt: z.string().nullable().default(null),
   status: RowStatus.default('ok'),

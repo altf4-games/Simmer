@@ -117,20 +117,23 @@ export async function runPrepare(input: PrepareInput): Promise<PrepareOut> {
   let install = { ran: false, ok: true, log_excerpt: '' };
   if (!input.skipInstall && existsSync(join(input.workDir, 'package.json'))) {
     const hasLock = existsSync(join(input.workDir, 'package-lock.json'));
-    const args =
-      hasLock && deps.length === 0
-        ? ['ci', '--ignore-scripts', '--no-audit', '--no-fund']
-        : ['install', '--ignore-scripts', '--no-audit', '--no-fund'];
-    const r = spawnSync('npm', args, {
-      cwd: input.workDir,
-      encoding: 'utf8',
-      timeout: 10 * 60_000,
-      env: {
-        PATH: process.env.PATH ?? '',
-        HOME: process.env.HOME ?? '/tmp',
-        npm_config_ignore_scripts: 'true',
-      },
-    });
+    const npm = (command: string) =>
+      spawnSync('npm', [command, '--ignore-scripts', '--no-audit', '--no-fund'], {
+        cwd: input.workDir,
+        encoding: 'utf8',
+        timeout: 10 * 60_000,
+        env: {
+          PATH: process.env.PATH ?? '',
+          HOME: process.env.HOME ?? '/tmp',
+          npm_config_ignore_scripts: 'true',
+        },
+      });
+    // `npm ci` refuses a lockfile that lags behind package.json, and it always lags once a story
+    // has added a (gated) package: the model may not edit lockfiles. `npm install` then keeps the
+    // locked versions and resolves only what is missing.
+    let command = hasLock && !changed.includes('package.json') ? 'ci' : 'install';
+    let r = npm(command);
+    if (command === 'ci' && r.status !== 0) r = npm((command = 'install'));
     install = {
       ran: true,
       ok: r.status === 0,
@@ -139,7 +142,7 @@ export async function runPrepare(input: PrepareInput): Promise<PrepareOut> {
     if (r.status !== 0) {
       return done({
         verdict: 'malformed',
-        problems: [`npm ${args[0]} failed (exit ${r.status})`],
+        problems: [`npm ${command} failed (exit ${r.status})`],
         changed,
         deleted,
         dependencies: deps,

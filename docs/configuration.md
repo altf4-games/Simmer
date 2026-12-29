@@ -28,7 +28,7 @@ budget:
 caps:
   max_attempts_per_story: 6
   max_tokens_per_story: 400000
-  max_tick_minutes: 20
+  max_tick_minutes: 20 # longest a model call, or one test run, may take
   max_total_retries: 300
   max_ticks_per_night: 80
   max_nights: 14
@@ -39,7 +39,7 @@ caps:
 schedule:
   timezone: Asia/Kolkata # any IANA zone
   night_starts: '22:00'
-  stop_before: '07:00' # no new attempt starts after this local time
+  stop_before: '07:00' # the Claude subscription rests from here until night_starts; free models keep going
 
 claude:
   mode: 'off' # off | local (see docs/claude.md)

@@ -51,6 +51,8 @@ describe('anthropic', () => {
     const b = JSON.parse(r.body);
     expect(b.system).toBe('S');
     expect(b.messages).toEqual([{ role: 'user', content: 'U' }]);
+    // Current Claude models answer HTTP 400 to any sampling parameter.
+    for (const k of ['temperature', 'top_p', 'top_k']) expect(b).not.toHaveProperty(k);
     expect(r.headers['x-api-key']).toBe('a');
     expect(r.headers['anthropic-version']).toBe('2023-06-01');
   });

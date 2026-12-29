@@ -8,6 +8,14 @@ export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 3.5);
 }
 
+/**
+ * Input tokens to assume when money is at stake. Newer Claude tokenizers average about 2.5
+ * characters per token (Anthropic's models page, read 2026-12-29), so the plain estimate is low.
+ */
+export function paidInputTokens(estimated: number): number {
+  return Math.ceil(estimated * 1.5);
+}
+
 export interface RequestBudget {
   maxOutput: number;
   maxPrompt: number;

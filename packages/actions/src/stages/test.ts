@@ -171,6 +171,10 @@ export function runTest(input: TestInput): TestOut {
   if (existsSync(resultsPath)) rmSync(resultsPath);
   const started = Date.now();
   const harness = harnessConfig(input.workDir);
+  const limitMs = Math.min(
+    input.timeoutMs ?? 10 * 60_000,
+    ws.config.caps.max_tick_minutes * 60_000,
+  );
   const run = (which: string[]) => {
     if (existsSync(resultsPath)) rmSync(resultsPath);
     const r = runSandboxed(
@@ -187,7 +191,7 @@ export function runTest(input: TestInput): TestOut {
           ...which,
         ],
       },
-      input.timeoutMs ?? 10 * 60_000,
+      limitMs,
       input.env,
     );
     const json = existsSync(resultsPath)
@@ -206,8 +210,11 @@ export function runTest(input: TestInput): TestOut {
     flaky = v.flaky;
   }
   const duration = Date.now() - started;
+  const slow = r.timedOut
+    ? `Error: the tests did not finish within ${Math.round(limitMs / 1000)} seconds (an endless loop, or a server or timer that is never closed)\n\n`
+    : '';
   const raw =
-    `${flaky.length ? `These failed, then passed on a rerun (flaky: timing, order or randomness):\n- ${flaky.join('\n- ')}\n\n` : ''}${json?.messages.join('\n\n') ?? ''}\n${r.stderr}\n${r.stdout}`.trim();
+    `${slow}${flaky.length ? `These failed, then passed on a rerun (flaky: timing, order or randomness):\n- ${flaky.join('\n- ')}\n\n` : ''}${json?.messages.join('\n\n') ?? ''}\n${r.stderr}\n${r.stdout}`.trim();
   const excerpt = redactKeys(raw).slice(0, 6000);
   return done({
     ran: r.exitCode !== 125,

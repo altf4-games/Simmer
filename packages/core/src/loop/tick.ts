@@ -1,13 +1,14 @@
 import type { Config } from '../config.ts';
+import { checkBudget, worstCaseUsd } from '../ledger/money.ts';
 import type { Ledger } from '../ledger/schema.ts';
 import { limitsFor } from '../registry/limits.ts';
 import type { ModelRef } from '../registry/load.ts';
 import type { Registry } from '../registry/schema.ts';
 import type { State } from '../state.ts';
 import { blockedByParked, nextStory, type Rung, type Story } from '../stories.ts';
-import { iso, localParts, zonedTimeToInstant } from '../time.ts';
+import { iso, localParts, nightOf, zonedTimeToInstant } from '../time.ts';
 import { nextStep } from './ladder.ts';
-import { requestBudget } from './prompt.ts';
+import { paidInputTokens, requestBudget } from './prompt.ts';
 import { route } from './router.ts';
 
 export type TickDecision =
@@ -94,8 +95,11 @@ export function decideTick(input: TickInput): TickDecision {
       reason: `reached the cap of ${config.caps.max_total_retries} total attempts`,
     };
   }
-  if (state.counters.ticks_tonight >= config.caps.max_ticks_per_night) {
-    const tz = config.schedule.timezone;
+  // The counter belongs to the night it was counted in. Publish resets it, but only after this
+  // decision: without the check, the first wake of a new night slept through that night too.
+  const tz = config.schedule.timezone;
+  const sameNight = state.night_id === null || state.night_id === nightOf(now, tz);
+  if (sameNight && state.counters.ticks_tonight >= config.caps.max_ticks_per_night) {
     return {
       kind: 'sleep',
       until: nextLocal(now, tz, config.schedule.night_starts),
@@ -120,35 +124,60 @@ export function decideTick(input: TickInput): TickDecision {
 
   const skipped = new Set<Rung>();
   let earliestWait: { until: number; reason: string } | null = null;
+  const waitFor = (until: number, reason: string) => {
+    if (!earliestWait || until < earliestWait.until) earliestWait = { until, reason };
+  };
+  const slept = (): TickDecision | null =>
+    earliestWait ? { kind: 'sleep', ...(earliestWait as { until: number; reason: string }) } : null;
+  let freeWait = false;
+  let unavailable: string | null = null;
+  const tried = story.attempts.slice(story.retry_from).some((a) => a.result !== 'error');
+
   // Walk the ladder, skipping rungs with no eligible model at all (e.g. no paid key configured).
   for (let guard = 0; guard < 8; guard++) {
     const step = nextStep(story, config, skipped);
     if (step.action === 'split' || step.action === 'park') {
-      // Only split or park when real attempts exhausted the ladder. If rungs remain but were
-      // skipped for lack of an eligible model right now, wait or report instead.
+      // Rungs may have been skipped for lack of a model right now. If one is only resting, wait.
+      // If none can ever run and the story had real attempts, its ladder is finished: split or
+      // park it so independent stories continue. A story nobody could try is a setup problem.
       const real = nextStep(story, config);
       if (real.action === 'attempt') {
-        return earliestWait
-          ? { kind: 'sleep', ...earliestWait }
-          : {
-              kind: 'blocked',
-              reason: `no eligible model for ${story.id} (check provider keys, policy and privacy settings)`,
-            };
+        const sleep = slept();
+        if (sleep) return sleep;
+        if (!tried)
+          return {
+            kind: 'blocked',
+            reason:
+              unavailable ??
+              `no eligible model for ${story.id} (check provider keys, policy and privacy settings)`,
+          };
+        if (step.action === 'park' && unavailable)
+          return { kind: 'park', story, reason: `${step.reason} (${unavailable})` };
       }
       return step.action === 'split'
         ? { kind: 'split', story }
         : { kind: 'park', story, reason: step.reason };
     }
 
+    // A free rung is resting and the user chose to wait rather than pay.
+    if (freeWait && !step.kinds.includes('free_api') && !paysToSkipWaits(config)) return slept()!;
+
     const lastModel = [...story.attempts].reverse().find((a) => a.result !== 'error')?.model;
     const tokensGuess = PROMPT_TOKENS_BY_SIZE[story.size_class] + config.caps.max_output_tokens;
+    const kinds = step.kinds.filter((k) => {
+      if (k !== 'agent_subscription') return true;
+      const until = subscriptionOpensAt(config, now);
+      if (until === null) return true;
+      waitFor(until, 'outside Claude quiet hours');
+      return false;
+    });
     const decision = route(
       input.registry,
       input.ledger,
       config,
       {
         tier: step.feedFailure ? 'fixer' : 'implementer',
-        kinds: step.kinds,
+        kinds,
         tokens: Math.min(tokensGuess, 7_000), // small requests first; the generate job fits the prompt to the model
         minStrength: step.minStrength,
         preferStrongest: step.preferStrongest,
@@ -168,18 +197,6 @@ export function decideTick(input: TickInput): TickDecision {
 
     if (decision.kind === 'go') {
       const ref = decision.ref;
-      if (ref.provider.kind === 'agent_subscription') {
-        const q = config.claude.quiet_hours;
-        if (!inWindow(now, config.schedule.timezone, q[0], q[1])) {
-          skipped.add(step.rung);
-          const until = nextLocal(now, config.schedule.timezone, q[0]);
-          earliestWait =
-            earliestWait && earliestWait.until < until
-              ? earliestWait
-              : { until, reason: 'outside Claude quiet hours' };
-          continue;
-        }
-      }
       const tpm = limitsFor(ref.provider, ref.model).find((l) => l.name === 'tpm')?.size ?? null;
       const b = requestBudget({
         contextTokens: ref.model.context_tokens,
@@ -187,42 +204,106 @@ export function decideTick(input: TickInput): TickDecision {
         modelMaxOutput: ref.model.max_output_tokens,
         capOutput: config.caps.max_output_tokens,
       });
+      let maxPrompt = b.maxPrompt;
+      if (ref.provider.kind === 'paid_api') {
+        const paid = affordablePrompt(input, ref, story.id, b);
+        if ('reason' in paid) {
+          skipped.add(step.rung);
+          unavailable = `paid calls are off: ${paid.reason}`;
+          if (paid.until !== null) waitFor(paid.until, unavailable);
+          continue;
+        }
+        maxPrompt = paid.maxPrompt;
+      }
       return {
         kind: 'attempt',
         story,
         ref,
         rung: step.rung,
         maxOutput: b.maxOutput,
-        maxPrompt: b.maxPrompt,
+        maxPrompt,
         feedFailure: step.feedFailure,
       };
     }
     if (decision.kind === 'wait') {
-      // free_first + pay_if_cheaper: try the paid rung now instead of waiting.
-      if (
-        config.policy === 'free_first' &&
-        config.wait_vs_pay === 'pay_if_cheaper' &&
-        step.kinds.includes('free_api')
-      ) {
+      const free = step.kinds.includes('free_api');
+      const reason = decision.reasons[0] ?? 'every usable model is rate limited';
+      waitFor(decision.until, reason);
+      if (free) freeWait = true;
+      // free_first + pay_if_cheaper: try the paid rung now instead of waiting. A retry on a model
+      // that rests for long goes to another model: sleep only when every usable one is exhausted.
+      const longRetry = step.rung === 'retry_same' && decision.until - now > RETRY_SAME_PATIENCE_MS;
+      if ((free && paysToSkipWaits(config)) || longRetry) {
         skipped.add(step.rung);
-        earliestWait =
-          earliestWait && earliestWait.until < decision.until
-            ? earliestWait
-            : { until: decision.until, reason: decision.reasons[0] ?? 'rate limited' };
         continue;
       }
-      return {
-        kind: 'sleep',
-        until: decision.until,
-        reason: decision.reasons[0] ?? 'every usable model is rate limited',
-      };
+      return slept()!;
     }
     // none: this rung has no eligible model at all. Skip it.
     skipped.add(step.rung);
   }
-  return earliestWait
-    ? { kind: 'sleep', ...earliestWait }
-    : { kind: 'blocked', reason: 'no eligible model for any rung (check keys and policy)' };
+  return (
+    slept() ?? {
+      kind: 'blocked',
+      reason: 'no eligible model for any rung (check keys and policy)',
+    }
+  );
+}
+
+/** A per-minute refill is worth waiting for to retry on the same model; a daily one is not. */
+const RETRY_SAME_PATIENCE_MS = 5 * 60_000;
+
+function paysToSkipWaits(config: Config): boolean {
+  return config.policy === 'free_first' && config.wait_vs_pay === 'pay_if_cheaper';
+}
+
+/**
+ * When the subscription may next run, or null for now. It runs inside `claude.quiet_hours`, and
+ * never between `stop_before` and `night_starts`, so the user's morning window stays theirs.
+ */
+export function subscriptionOpensAt(config: Config, now: number): number | null {
+  const { timezone: tz, stop_before, night_starts } = config.schedule;
+  const [from, to] = config.claude.quiet_hours;
+  const open = (t: number) =>
+    inWindow(t, tz, from, to) &&
+    (stop_before === night_starts || !inWindow(t, tz, stop_before, night_starts));
+  if (open(now)) return null;
+  const next = [nextLocal(now, tz, from), nextLocal(now, tz, night_starts)].filter(open);
+  return next.length ? Math.min(...next) : nextLocal(now, tz, from);
+}
+
+/**
+ * The largest prompt whose worst-case cost fits every money cap, or why no paid call can run. The
+ * proxy checks again before sending; deciding here keeps the chain from asking it over and over.
+ */
+function affordablePrompt(
+  input: TickInput,
+  ref: ModelRef,
+  storyId: string,
+  b: { maxOutput: number; maxPrompt: number },
+): { maxPrompt: number } | { reason: string; until: number | null } {
+  const { config, ledger, now } = input;
+  const tz = config.schedule.timezone;
+  const night = nightOf(now, tz);
+  const price = ref.model.price_usd_per_mtok!;
+  let last = '';
+  for (const share of [1, 0.5, 0.25, 0.125]) {
+    const maxPrompt = Math.floor(b.maxPrompt * share);
+    if (share < 1 && maxPrompt < 4_000) break;
+    const worst = worstCaseUsd(price, paidInputTokens(maxPrompt), b.maxOutput);
+    const d = checkBudget(ledger, config.budget, { night, story: storyId }, worst);
+    if (d.ok) return { maxPrompt };
+    last = d.reason;
+  }
+  // A new night brings a new per-night budget; the total and per-story ones never come back.
+  const fresh = nextLocal(now, tz, '12:00');
+  const later = checkBudget(
+    ledger,
+    config.budget,
+    { night: nightOf(fresh, tz), story: storyId },
+    worstCaseUsd(price, paidInputTokens(Math.min(b.maxPrompt, 4_000)), b.maxOutput),
+  );
+  return { reason: last, until: later.ok ? fresh : null };
 }
 
 export function describeDecision(d: TickDecision): string {

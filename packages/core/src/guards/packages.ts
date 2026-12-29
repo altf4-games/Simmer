@@ -40,7 +40,7 @@ export const DEFAULT_GATE: GatePolicy = {
 };
 
 /** Copyleft licences blocked by default so generated projects keep the user's licence choice open. */
-const BLOCKED_LICENSES = /\b(?:A?GPL|LGPL|SSPL|EUPL|OSL|CC-BY-NC)\b/i;
+const BLOCKED_LICENSES = /\b(?:A?GPL|LGPL|SSPL|EUPL|OSL|CC-BY-NC)(?:\b|v?\d)/i;
 
 const FIELDS = [
   'dependencies',
@@ -62,6 +62,18 @@ export function addedDependencies(before: PkgJson | null, after: PkgJson): Added
   return out;
 }
 
+/**
+ * package.json fields that make npm install something the gate never sees: a different package
+ * under a checked name, or the dependencies of nested workspaces. The model may not touch them.
+ */
+const REDIRECT_FIELDS = ['overrides', 'resolutions', 'workspaces', 'pnpm'] as const;
+
+export function redirectedInstalls(before: object | null, after: object): string[] {
+  const at = (o: object | null, f: string) =>
+    JSON.stringify((o as Record<string, unknown> | null)?.[f] ?? null);
+  return REDIRECT_FIELDS.filter((f) => at(before, f) !== at(after, f));
+}
+
 const NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 
 /** Only plain semver ranges from the registry: no git, URL, file, link, workspace or alias specs. */
@@ -75,7 +87,7 @@ export function checkRange(range: string): string | null {
   if (!/^[\s\d.xX*^~<>=|-]+(?:[-+][0-9A-Za-z.-]+)?$/.test(range) && range !== 'latest') {
     return `version "${range}" is not a semver range`;
   }
-  if (range === 'latest' || range === '*' || range === '')
+  if (range === 'latest' || /^[\s*xX]*$/.test(range))
     return `version "${range}" is unpinned; use a caret range`;
   return null;
 }

@@ -12,8 +12,10 @@ import {
 import { artifactPath, Decision, GenerateOut } from '../artifacts.ts';
 import { runClaudeLocal } from '../claudeLocal.ts';
 import { loadWorkspace, readJson, readText, writeJson } from '../files.ts';
-import { callModel } from '../proxy.ts';
+import { callModel, readDailyRequests } from '../proxy.ts';
 import { repoFiles } from '../repoView.ts';
+
+const CALL_TIMEOUT_MS = 240_000;
 
 /**
  * Generate stage. Holds exactly one LLM key (in SIMMER_LLM_KEY), has a read-only checkout and no
@@ -102,9 +104,15 @@ export async function runGenerate(input: GenerateInput): Promise<GenerateOut> {
     night: decision.night,
     story: story.id,
     now: input.now,
+    timeoutMs: Math.min(CALL_TIMEOUT_MS, ws.config.caps.max_tick_minutes * 60_000),
     ...(input.fetchImpl ? { fetchImpl: input.fetchImpl } : {}),
     ...(input.env?.CLOUDFLARE_ACCOUNT_ID ? { accountId: input.env.CLOUDFLARE_ACCOUNT_ID } : {}),
   });
+
+  const daily =
+    !out.refused && ref.provider.signals.usage_endpoint === 'openrouter_key'
+      ? await readDailyRequests(ref.provider.base_url ?? '', input.key, input.fetchImpl)
+      : null;
 
   const result: GenerateOut = GenerateOut.parse({
     run_id: decision.run_id,
@@ -112,6 +120,9 @@ export async function runGenerate(input: GenerateInput): Promise<GenerateOut> {
     model: ref.key,
     rung: decision.rung ?? 'first',
     refused: out.refused,
+    refused_until: out.refusedUntil === null ? null : new Date(out.refusedUntil).toISOString(),
+    timed_out: out.timedOut,
+    daily_requests: daily,
     status: out.status,
     headers: out.headers,
     body_excerpt: out.ok ? '' : out.body.slice(0, 1500),
@@ -198,6 +209,7 @@ function claudeAttempt(
     minVersion: ws.config.claude.min_version,
     timezone: ws.config.schedule.timezone,
     now: input.now,
+    timeoutMs: ws.config.caps.max_tick_minutes * 60_000,
   });
   if (!r.ok) {
     return GenerateOut.parse({
