@@ -245,6 +245,35 @@ describe('one tick end to end', () => {
     expect(r2.decision.kind).toBe('done');
   }, 120_000);
 
+  // Seen in a rehearsal on this repository: its own logo made every story fail for ever.
+  it("the user's own uncredited images do not fail a story, but new or credited ones do", async () => {
+    write(join(d.work, 'docs/logo.svg'), '<svg/>');
+    sh(d.work, 'add', '-A');
+    sh(d.work, 'commit', '-qm', 'logo');
+    const icon = 'NEW FILE: public/icon.svg\n<<<<<<< CONTENT\n<svg/>\n>>>>>>> END\n';
+    const added = await tick(d, fakeProvider(GOOD + icon), T0, 'r1');
+    expect(added.pub.summary).toMatch(/CREDITS\.md check failed/);
+    const why = readState(d).stories.stories[0]!.attempts[0]!.failure_excerpt;
+    expect(why).toContain('public/icon.svg');
+    expect(why).not.toContain('docs/logo.svg');
+
+    const ok = await tick(d, fakeProvider(GOOD), T0 + 300_000, 'r2');
+    expect(ok.pub.summary).toMatch(/S01 passed/);
+  }, 120_000);
+
+  it('a story cannot drop the credit of an image that had one', async () => {
+    write(join(d.work, 'public/a.png'), 'x');
+    write(
+      join(d.work, 'CREDITS.md'),
+      '| File | Title | Licence | Source |\n| --- | --- | --- | --- |\n| public/a.png | A | CC0 | https://example.org/a |\n',
+    );
+    sh(d.work, 'add', '-A');
+    sh(d.work, 'commit', '-qm', 'image');
+    const drop = 'NEW FILE: CREDITS.md\n<<<<<<< CONTENT\n# Credits\n>>>>>>> END\n';
+    const r = await tick(d, fakeProvider(GOOD + drop), T0, 'r1');
+    expect(r.pub.summary).toMatch(/CREDITS\.md check failed/);
+  }, 60_000);
+
   it('a patch that writes .github/ is blocked, logged and never committed', async () => {
     const evil = 'NEW FILE: .github/workflows/x.yml\n<<<<<<< CONTENT\non: push\n>>>>>>> END\n';
     const r = await tick(d, fakeProvider(evil), T0, 'r1');

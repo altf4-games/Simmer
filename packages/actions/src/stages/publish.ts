@@ -18,6 +18,7 @@ import {
   paidTokenPrice,
   appendLesson,
   parseClaudeLimit,
+  parseCredits,
   recordDailyRequestReadout,
   recordHttp,
   recordRefusedUntil,
@@ -640,13 +641,21 @@ async function applyAttempt(
       };
     }
   }
+  const creditsBefore = readText(join(input.workDir, 'CREDITS.md'));
   for (const [path, content] of v.changes) {
     const abs = join(input.workDir, path);
     if (content === null) rmSync(abs, { force: true });
     else writeText(abs, content);
   }
+  // Media this patch adds or changes, and media that already had a credit (which may not be
+  // dropped). Images the user had before Simmer came are theirs to account for: demanding a row
+  // for them failed every story in any repository with a logo.
+  const credited = new Set(parseCredits(creditsBefore ?? '').map((r) => r.file));
   const media = listFiles(input.workDir).filter(
-    (p) => MEDIA_EXTENSIONS.test(p) && !p.startsWith('node_modules/'),
+    (p) =>
+      MEDIA_EXTENSIONS.test(p) &&
+      !p.startsWith('node_modules/') &&
+      (v.changes.has(p) || credited.has(p)),
   );
   const credits = checkCredits(media, readText(join(input.workDir, 'CREDITS.md')));
   if (credits.missing.length || credits.incomplete.length) {
