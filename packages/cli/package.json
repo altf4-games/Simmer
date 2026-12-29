@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "simmer": "./dist/simmer.mjs"
+    "simmer": "dist/simmer.mjs"
   },
   "files": [
     "dist",
