@@ -148,7 +148,9 @@ cd /
 # Limits that hold even if the parent dies: a process cap (RLIMIT_NPROC counts all of this user's
 # threads, so the caller passes its current count plus headroom) and a hard wall clock.
 prlimit --nproc="$NPROC" --pid $$
-exec timeout -s KILL "$SECS" chroot "$R" /usr/bin/env -i PATH="$SBX_PATH" HOME=/tmp CI=1 NODE_OPTIONS=--max-old-space-size=1536 /bin/sh -c 'cd "$0" && exec "$@"' "$WORK" "$@"`;
+# Building this root needed admin rights inside the namespace. The command gets none of them, or it
+# could remount the frozen tests writable or leave the chroot.
+exec timeout -s KILL "$SECS" chroot "$R" /usr/bin/setpriv --bounding-set=-all --inh-caps=-all --no-new-privs /usr/bin/env -i PATH="$SBX_PATH" HOME=/tmp CI=1 NODE_OPTIONS=--max-old-space-size=1536 /bin/sh -c 'cd "$0" && exec "$@"' "$WORK" "$@"`;
 
 /** Headroom of threads a test run may add on top of what this user already runs. */
 export const NAMESPACE_EXTRA_THREADS = 512;

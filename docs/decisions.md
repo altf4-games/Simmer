@@ -199,3 +199,7 @@ A red team pass got wrong code committed as passed in four ways: a vitest config
 ## 2026-12-29: a package with no stated licence is refused
 
 Without a licence nobody has permission to use the code, so it parks the story like a copyleft package does. Provider addresses must also be `https://`, except on this machine, because the key is sent in a header.
+
+## 2026-12-29: `tests` is a mount of its own, and namespaced code has no capabilities
+
+Attacking the real sandboxes in CI found two ways to replace the frozen tests although they were mounted read-only. In either sandbox, code could rename the parent folder `tests` and create a new one; the parent is now bind-mounted on itself, which the kernel refuses to rename. In the namespace sandbox, code ran with every capability inside its namespace and could remount the folder writable; `setpriv` now drops them all before the command starts. `setpriv` is part of util-linux, like `unshare`, so it adds no new requirement on the usual distributions; where it is missing, tests fail to run instead of running unprotected.

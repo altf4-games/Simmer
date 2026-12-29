@@ -49,7 +49,7 @@ Last reviewed 2026-12-13. This covers Simmer as it runs in a user's own GitHub r
 
 ## What is not covered, plainly
 
-- **The sandbox was checked on a hosted runner once.** On 2026-12-14 the `phase0-docker` workflow showed that `docker run --network none` has no network, a read-only root, a clean environment and working process and time limits on ubuntu-latest (`docs/verified-facts.md`). Runner images change; run it again after a major one.
+- **The sandboxes are attacked on a hosted runner, nowhere else.** On every push the `sandbox-attack` CI job runs hostile code in real Docker and in the namespace sandbox on ubuntu-latest: rewriting, swapping or remounting the frozen tests, leaving the chroot, reaching the network, and reading secrets from the environment. It does not try kernel or Docker escapes, and other systems (Docker Desktop, OrbStack, other kernels) are not tested.
 - **No egress filtering in the generate job.** GitHub-hosted runners do not offer a way to restrict outbound traffic to the LLM host. The generate job does not run model output, which is the main defence.
 - **Local mode is weaker.** On your own machine there is no separate job boundary between "has a key" and "runs tests". Tests still run in Docker with no network, but the process that calls the model runs as you.
 - **Claude Code in local mode runs next to a signed-in session.** Its tools are restricted and it works on a copy, but it is an agent with file access on your machine. Use a dedicated machine or account if that matters to you.

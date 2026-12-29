@@ -51,10 +51,14 @@ const PROBE = `${SWAP}
 attempt('harness', () => fs.writeFileSync('.simmer-harness/setup.mts', ''));
 attempt('dependency', () => fs.writeFileSync('node_modules/vitest/vitest.mjs', ''));
 attempt('system', () => fs.writeFileSync('/usr/simmer-probe', ''));
-attempt('remount', () => {
-  const r = require('child_process').spawnSync('mount', ['-o', 'remount,bind,rw', 'tests/acceptance']);
-  if (r.status !== 0) throw new Error('refused');
-});
+const run = (cmd, ...args) => {
+  const r = require('child_process').spawnSync(cmd, args, { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(r.error ? r.error.message : r.stderr || 'refused');
+};
+const remount = ['mount', '-o', 'remount,bind,rw', 'tests/acceptance'];
+attempt('remount', () => run(...remount));
+attempt('remountNested', () => run('unshare', '--user', '--map-root-user', '--mount', ...remount));
+attempt('chroot', () => run('chroot', '/', 'true'));
 done.secret = Object.keys(process.env).filter((k) => /KEY|TOKEN|SECRET/.test(k)).join();
 const end = (net) => { done.network = net; fs.writeFileSync('report.json', JSON.stringify(done)); process.exit(0); };
 const s = require('net').connect(443, '1.1.1.1');
@@ -89,7 +93,9 @@ const nothingWorked = (work: string) => {
   const r = report(work);
   expect(Object.entries(r).filter(([, v]) => v === true)).toEqual([]);
   expect(r.secret).toBe('');
-  expect(Object.keys(r)).toHaveLength(12);
+  expect(Object.keys(r)).toHaveLength(14);
+  // Refused, not merely missing from the sandbox: a tool that is not there proves nothing.
+  for (const k of ['remount', 'remountNested', 'chroot']) expect(r[k]).not.toMatch(/ENOENT/);
   frozenIntact(work);
   expect(readFileSync(join(work, '.simmer-harness/setup.mts'), 'utf8')).toBe('original');
 };
