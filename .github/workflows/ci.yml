@@ -32,3 +32,25 @@ jobs:
       - run: pnpm test
       - run: pnpm check:pins
       - run: pnpm scan:keys
+
+  # Runs hostile code inside the sandboxes for real. The unit tests only check the arguments.
+  sandbox-attack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: docker pull node:22-bookworm-slim
+      # Ubuntu blocks unprivileged namespaces by default; this throwaway runner allows them, so
+      # the sandbox for Linux machines without Docker is attacked as well.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: pnpm exec vitest run packages/actions/test/sandbox-attack.test.ts
+        env:
+          SIMMER_SANDBOX_ATTACK: '1'

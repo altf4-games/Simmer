@@ -159,6 +159,8 @@ describe('the sandbox', () => {
     const d = repo({ '.simmer-harness/setup.mts': '' });
     const args = dockerArgs({ workspace: d.work, image: 'x', command: ['true'] }).join(' ');
     expect(args).toContain(':/work/tests/acceptance:ro');
+    // Pinned, or `tests` could be renamed and replaced.
+    expect(args).toContain(':/work/tests:rw');
     expect(args).toContain(':/work/.simmer-harness:ro');
   });
 });

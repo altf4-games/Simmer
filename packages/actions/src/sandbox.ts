@@ -31,6 +31,16 @@ export const HARNESS_DIR = '.simmer-harness';
 export function protectedDirs(workspace: string): string[] {
   return ['tests/acceptance', HARNESS_DIR].filter((d) => existsSync(join(workspace, d)));
 }
+/**
+ * Parents of the read-only folders, mounted on themselves. A folder that merely contains a mount
+ * can still be renamed, so code could move `tests` away and put its own in its place; a folder
+ * that is a mount cannot.
+ */
+export function pinnedDirs(workspace: string): string[] {
+  return protectedDirs(workspace)
+    .filter((d) => d.includes('/'))
+    .map((d) => dirname(d));
+}
 export function cacheDirs(workspace: string): string[] {
   return CACHE_DIRS.filter((d) => existsSync(join(workspace, d)));
 }
@@ -82,6 +92,7 @@ export function dockerArgs(spec: SandboxSpec): string[] {
     '-v',
     `${s.workspace}/node_modules:/work/node_modules:ro`,
     ...cacheDirs(s.workspace).flatMap((d) => ['-v', `${s.workspace}/${d}:/work/${d}:rw`]),
+    ...pinnedDirs(s.workspace).flatMap((d) => ['-v', `${s.workspace}/${d}:/work/${d}:rw`]),
     ...protectedDirs(s.workspace).flatMap((d) => ['-v', `${s.workspace}/${d}:/work/${d}:ro`]),
     '-w',
     '/work',
@@ -121,6 +132,8 @@ mount -t proc proc "$R/proc"
 mount --rbind /dev "$R/dev"
 mount -t tmpfs -o size=256m tmpfs "$R/tmp"
 mkdir -p "$R$WORK"; mount --bind "$WORK" "$R$WORK"
+# Pinned before the read-only mounts inside it (see pinnedDirs).
+if [ -d "$WORK/tests/acceptance" ]; then mount --bind "$WORK/tests" "$R$WORK/tests"; fi
 OLDIFS=$IFS; IFS=:
 for p in $RO; do
   [ -n "$p" ] && [ -e "$p" ] || continue
