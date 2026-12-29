@@ -1,4 +1,0 @@
-# Provider overrides. Simmer ships a dated registry of free tiers and their limits; anything
-# you put here replaces the built-in entry with the same id (whole entry), or adds a new provider.
-# See `simmer registry list` for the built-in entries and docs/registry.md for the format.
-[]
