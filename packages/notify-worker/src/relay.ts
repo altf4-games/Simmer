@@ -66,6 +66,38 @@ export async function sha256Hex(s: string): Promise<string> {
   return [...d].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** One counter per network: an IPv6 user owns a whole /64, so the last half says nothing. */
+export function network(ip: string): string {
+  if (!ip.includes(':') || /^::ffff:[\d.]+$/i.test(ip)) return ip;
+  const [head = '', tail] = ip.toLowerCase().split('::');
+  const a = head ? head.split(':') : [];
+  const b = tail ? tail.split(':') : [];
+  const full =
+    tail === undefined
+      ? a
+      : [...a, ...Array<string>(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  return `${full
+    .slice(0, 4)
+    .map((h) => h.replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`;
+}
+
+/** Is this a real point on P-256? A wrong one is only noticed when the first push fails. */
+async function validPoint(p256dh: string): Promise<boolean> {
+  try {
+    await crypto.subtle.importKey(
+      'raw',
+      new Uint8Array(b64urlDecode(p256dh)),
+      { name: 'ECDH', namedCurve: 'P-256' },
+      false,
+      [],
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function newTopic(): string {
   return b64urlEncode(crypto.getRandomValues(new Uint8Array(16)));
 }
@@ -126,7 +158,9 @@ export async function handle(req: Request, cfg: RelayConfig): Promise<Response> 
 
   if (url.pathname === '/api/register') {
     const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
-    if ((await cfg.store.hit(`reg:${await sha256Hex(ip)}`, hour)) > L.registerPerHourPerIp) {
+    if (
+      (await cfg.store.hit(`reg:${await sha256Hex(network(ip))}`, hour)) > L.registerPerHourPerIp
+    ) {
       return json(
         429,
         { error: 'too many sign-ups from this address; try again in an hour' },
@@ -141,6 +175,8 @@ export async function handle(req: Request, cfg: RelayConfig): Promise<Response> 
     }
     const v = validSubscription(body.subscription);
     if (!v.ok) return json(400, { error: v.reason });
+    if (!(await validPoint(v.sub.keys.p256dh)))
+      return json(400, { error: 'keys.p256dh is not a valid P-256 key' });
     const topic = newTopic();
     await cfg.store.put(await sha256Hex(topic), v.sub, now);
     // Opportunistic cleanup keeps the counter table small without a cron.

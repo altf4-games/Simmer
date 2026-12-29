@@ -7,7 +7,7 @@ import {
   type SenderKeys,
   type VapidKeys,
 } from '@simmer/core';
-import { handle, sha256Hex, validSubscription } from '../src/relay.ts';
+import { handle, network, sha256Hex, validSubscription } from '../src/relay.ts';
 import { MemoryStore } from '../src/store.ts';
 
 const ORIGIN = 'https://notify.example';
@@ -198,5 +198,24 @@ describe('relay', () => {
       r.call('/api/unregister', { topic }).then((x) => x.text()),
     ]);
     for (const b of bodies) expect(b).not.toContain('fcm.googleapis.com');
+  });
+});
+
+describe('sign-up abuse', () => {
+  it('counts a whole IPv6 /64 as one caller', () => {
+    expect(network('2001:db8:1:1::1')).toBe(network('2001:0db8:1:1:ffff:2:3:4'));
+    expect(network('2001:db8:1:1::1')).not.toBe(network('2001:db8:1:2::1'));
+    expect(network('::1')).toBe('0:0:0:0::/64');
+    expect(network('203.0.113.9')).toBe('203.0.113.9');
+  });
+
+  it('refuses a key that is not on the curve', async () => {
+    const { call } = relay();
+    const bad = b64urlEncode(new Uint8Array(65).fill(4));
+    const s = sub();
+    const res = await call('/api/register', {
+      body: JSON.stringify({ subscription: { ...s, keys: { ...s.keys, p256dh: bad } } }),
+    });
+    expect(res.status).toBe(400);
   });
 });
