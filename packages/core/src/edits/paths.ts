@@ -45,11 +45,14 @@ export function checkPath(raw: string, policy: PathPolicy = {}): PathVerdict {
       return no(
         `dotfile or dot-directory "${s}" (.github, .git, .npmrc, .env and similar are never writable)`,
       );
+    if (s.endsWith('.')) return no('segment ending in a dot');
+    if (s.toLowerCase() === 'node_modules')
+      return no('node_modules at any level (it could replace the test library)');
     if (s !== s.trim()) return no('segment with leading or trailing spaces');
   }
   const lower = path.toLowerCase();
   for (const p of [...FORBIDDEN_PREFIXES, ...(policy.forbiddenPrefixes ?? [])]) {
-    if (lower.startsWith(p.toLowerCase()))
+    if (`${lower}/`.startsWith(p.toLowerCase()))
       return no(`under ${p}, which the implementer may not write`);
   }
   const base = segs[segs.length - 1] ?? '';

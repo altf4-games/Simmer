@@ -94,7 +94,8 @@ export async function notify(
       const r = await fetchImpl(ch.discordWebhook, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ content }),
+        // Story titles come from a model: never let one ping a whole server.
+        body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
         signal: timeout(),
       });
       attempts.push({ channel: 'discord', ok: r.ok, detail: `HTTP ${r.status}` });

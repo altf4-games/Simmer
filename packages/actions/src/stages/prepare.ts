@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import {
   answerProblem,
@@ -32,6 +40,24 @@ export interface PrepareInput {
 }
 
 export async function runPrepare(input: PrepareInput): Promise<PrepareOut> {
+  try {
+    return await prepare(input);
+  } catch (e) {
+    // An answer nobody foresaw must cost one attempt, not the night.
+    const o: PrepareOut = {
+      verdict: 'malformed',
+      problems: [`the answer could not be applied: ${(e as Error).message.split('\n')[0]}`],
+      changed: [],
+      deleted: [],
+      dependencies: [],
+      install: { ran: false, ok: false, log_excerpt: '' },
+    };
+    writeJson(artifactPath(input.outDir, 'prepare'), o);
+    return o;
+  }
+}
+
+async function prepare(input: PrepareInput): Promise<PrepareOut> {
   const gen = readJson(artifactPath(input.outDir, 'generate'), GenerateOut, () => {
     throw new Error('generate.json missing');
   });
@@ -100,6 +126,9 @@ export async function runPrepare(input: PrepareInput): Promise<PrepareOut> {
       dependencies: deps,
     });
   }
+
+  const clash = [...v.changes].flatMap(([p, c]) => (c === null ? [] : pathClash(input.workDir, p)));
+  if (clash.length) return done({ verdict: 'malformed', problems: clash, ...empty });
 
   const changed: string[] = [];
   const deleted: string[] = [];
@@ -170,6 +199,21 @@ export async function runPrepare(input: PrepareInput): Promise<PrepareOut> {
   if (existsSync(join(input.workDir, 'node_modules')))
     for (const d of CACHE_DIRS) mkdirSync(join(input.workDir, d), { recursive: true });
   return done({ verdict: 'ok', problems: [], changed, deleted, dependencies: deps, install });
+}
+
+/** A file cannot be written where a folder is, nor inside something that is a file. */
+function pathClash(workDir: string, path: string): string[] {
+  const segs = path.split('/');
+  for (let i = 1; i <= segs.length; i++) {
+    const p = segs.slice(0, i).join('/');
+    const st = lstatSync(join(workDir, p), { throwIfNoEntry: false });
+    if (!st) return [];
+    if (st.isSymbolicLink())
+      return [`${path}: ${p} is a link, which patches may not write through`];
+    if (i < segs.length && !st.isDirectory()) return [`${path}: ${p} is a file, not a folder`];
+    if (i === segs.length && st.isDirectory()) return [`${path} is a folder, not a file`];
+  }
+  return [];
 }
 
 /** Every frozen acceptance test in the checkout, for the special-casing check. */

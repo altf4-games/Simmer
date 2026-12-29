@@ -19,7 +19,7 @@ const RULES: { rule: string; re: RegExp }[] = [
   { rule: 'spreads process.env into output', re: /\.\.\.\s*process\.env\b/ },
   {
     rule: 'shell download tool',
-    re: /\b(?:curl|wget|nc|ncat|socat)\b[^\n]*(?:https?:\/\/|\s[\w.-]+:\d{2,5}\b)/,
+    re: /\b(?:curl|wget|nc|ncat|socat)\b[^\n]{0,300}(?:https?:\/\/|\s[\w.-]+:\d{2,5}\b)/,
   },
   { rule: 'eval of decoded data', re: /eval\(\s*(?:atob|Buffer\.from)\(/ },
   { rule: 'writes CI configuration', re: /['"`]\.github\/workflows/ },

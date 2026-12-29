@@ -1,4 +1,5 @@
 import { addedDependencies, type AddedDependency, redirectedInstalls } from '../guards/packages.ts';
+import { testGateProblems } from '../guards/testGate.ts';
 import { scanContent, type ContentFinding } from '../guards/patchContent.ts';
 import { applyEdits, type ReadFile } from './apply.ts';
 import { parseEdits } from './format.ts';
@@ -53,6 +54,10 @@ export function validatePatch(
       const old = read(path);
       const before = old ? (JSON.parse(old) as object) : null;
       const after = JSON.parse(pkg) as object;
+      if (!plainVersions(after)) {
+        pkgProblems.push(`${path}: every dependency needs a name and a version in quotes`);
+        continue;
+      }
       addedDeps.push(...addedDependencies(before, after));
       redirects.push(
         ...redirectedInstalls(before, after).map(
@@ -63,17 +68,19 @@ export function validatePatch(
       pkgProblems.push(`${path} is not valid JSON after the edit`);
     }
   }
+  const gateProblems = testGateProblems(applied.changes, read);
   const problems = [
     ...applied.blockedPaths.map((b) => `blocked path ${b.path}: ${b.reason}`),
     ...contentFindings.map((f) => `blocked content in ${f.path}:${f.line}: ${f.rule}`),
     ...redirects,
     ...applied.errors,
     ...pkgProblems,
+    ...gateProblems,
   ];
   const verdict: PatchVerdict =
     applied.blockedPaths.length > 0 || contentFindings.length > 0 || redirects.length > 0
       ? 'blocked'
-      : applied.errors.length > 0 || pkgProblems.length > 0
+      : applied.errors.length > 0 || pkgProblems.length > 0 || gateProblems.length > 0
         ? 'malformed'
         : 'ok';
   return {
@@ -84,4 +91,19 @@ export function validatePatch(
     contentFindings,
     addedDependencies: addedDeps,
   };
+}
+
+/** Every dependency field is a map of names to strings (models have written numbers and lists). */
+function plainVersions(pkg: unknown): boolean {
+  const plain = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v);
+  if (!plain(pkg)) return false;
+  return ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].every(
+    (f) => {
+      const deps = (pkg as Record<string, unknown>)[f];
+      return (
+        deps === undefined ||
+        (plain(deps) && Object.values(deps as object).every((v) => typeof v === 'string'))
+      );
+    },
+  );
 }

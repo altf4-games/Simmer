@@ -6,6 +6,7 @@ import {
   BRAND,
   claudeArgs,
   editsFromSnapshots,
+  isSecretFile,
   parseClaudeJson,
   parseClaudeLimit,
   versionAtLeast,
@@ -91,7 +92,9 @@ export function runClaudeLocal(input: ClaudeRunInput): ClaudeRunOutput {
   try {
     cpSync(input.workDir, scratch, {
       recursive: true,
-      filter: (src) => !src.split(/[\\/]/).some((part) => SKIP.has(part)),
+      filter: (src) =>
+        !src.split(/[\\/]/).some((part) => SKIP.has(part)) &&
+        !isSecretFile(relative(input.workDir, src).split('\\').join('/')),
     });
     const before = snapshot(scratch);
     const r = spawnSync(bin, claudeArgs({ prompt: input.prompt, model: input.model }), {

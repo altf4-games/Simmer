@@ -223,5 +223,6 @@ jobs:
           SIMMER_NTFY_TOPIC: ${{ secrets.SIMMER_NTFY_TOPIC }}
           SIMMER_NTFY_SERVER: ${{ vars.SIMMER_NTFY_SERVER }}
           SIMMER_DISCORD_WEBHOOK: ${{ secrets.SIMMER_DISCORD_WEBHOOK }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch || github.ref_name }}
           SIMMER_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: $SIMMER_CLI action publish --config main --state state --work work --out out --repo "${{ github.repository }}" --default-branch "${{ github.event.repository.default_branch || github.ref_name }}"
+        run: $SIMMER_CLI action publish --config main --state state --work work --out out --repo "${{ github.repository }}" --default-branch "$DEFAULT_BRANCH"

@@ -40,7 +40,8 @@ export const DEFAULT_GATE: GatePolicy = {
 };
 
 /** Copyleft licences blocked by default so generated projects keep the user's licence choice open. */
-const BLOCKED_LICENSES = /\b(?:A?GPL|LGPL|SSPL|EUPL|OSL|CC-BY-NC)(?:\b|v?\d)/i;
+const BLOCKED_LICENSES =
+  /\b(?:(?:A?GPL|LGPL|SSPL|EUPL|OSL|CC-BY-NC)(?:\b|v?\d)|GNU (?:Affero |Lesser |Library )?(?:General )?Public|UNLICENSED\b)/i;
 
 const FIELDS = [
   'dependencies',
@@ -109,7 +110,12 @@ export function gatePackage(
   if (!meta.exists)
     return { ok: false, reason: `${dep.name} does not exist on npm (likely a hallucinated name)` };
   if (meta.deprecated) return { ok: false, reason: `${dep.name} is deprecated` };
-  if (meta.license && BLOCKED_LICENSES.test(meta.license)) {
+  if (!meta.license?.trim())
+    return {
+      ok: false,
+      reason: `${dep.name} lists no licence, so nobody may assume they can use it`,
+    };
+  if (BLOCKED_LICENSES.test(meta.license)) {
     return {
       ok: false,
       reason: `${dep.name} is ${meta.license}; copyleft licences are blocked by default`,

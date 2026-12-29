@@ -29,11 +29,12 @@ export async function fetchPackageMeta(
           scripts?: Record<string, string>;
         }
       >;
-      license?: string;
+      license?: string | { type?: string };
+      licenses?: { type?: string }[];
     };
     const latest = doc['dist-tags']?.latest;
     const v = latest ? doc.versions?.[latest] : undefined;
-    const lic = v?.license ?? doc.license;
+    const lic = v?.license ?? doc.license ?? doc.licenses?.[0];
     const scripts = v?.scripts ?? {};
     let weekly: number | null = null;
     try {

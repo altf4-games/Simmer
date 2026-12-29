@@ -82,3 +82,22 @@ describe.skipIf(!ns)('namespace sandbox limits', () => {
     expect(Date.now() - started).toBeLessThan(60_000);
   }, 90_000);
 });
+
+describe.skipIf(!ns)('namespace sandbox and the frozen tests', () => {
+  it('cannot be rewritten by the code under test', () => {
+    const work = mkdtempSync(join(tmpdir(), 'simmer-ns-frozen-'));
+    mkdirSync(join(work, 'tests/acceptance'), { recursive: true });
+    writeFileSync(join(work, 'tests/acceptance/a.test.ts'), 'original');
+    runSandboxed(
+      {
+        workspace: work,
+        image: 'unused',
+        command: ['/bin/sh', '-c', 'echo x > tests/acceptance/a.test.ts; echo ran > ran.txt'],
+      },
+      30_000,
+      { ...process.env },
+    );
+    expect(readFileSync(join(work, 'ran.txt'), 'utf8').trim()).toBe('ran');
+    expect(readFileSync(join(work, 'tests/acceptance/a.test.ts'), 'utf8')).toBe('original');
+  });
+});

@@ -1,6 +1,6 @@
-import { readFileSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { rankFiles, type RepoFile, type Story } from '@simmer/core';
+import { isSecretFile, rankFiles, type RepoFile, type Story } from '@simmer/core';
 import { listFiles } from './git.ts';
 
 const MAX_FILE_BYTES = 200_000;
@@ -12,10 +12,12 @@ export function repoFiles(workDir: string, story: Story): { list: string[]; file
   const files: RepoFile[] = [];
   for (const p of list) {
     if (p.startsWith('tests/acceptance/')) continue; // sent separately, read-only
+    if (isSecretFile(p)) continue; // credentials never leave the machine
     const score = ranks.get(p) ?? 0;
     if (score < -100) continue;
     try {
-      const st = statSync(join(workDir, p));
+      // lstat: a link could point at a file outside the repository.
+      const st = lstatSync(join(workDir, p));
       if (!st.isFile() || st.size > MAX_FILE_BYTES) continue;
       const buf = readFileSync(join(workDir, p));
       if (buf.includes(0)) continue;

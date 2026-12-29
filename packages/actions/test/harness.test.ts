@@ -28,8 +28,8 @@ const vitest = (dir: string, extra: string[]) =>
   );
 
 describe('the test harness config', () => {
-  it('is not written when the project has no config', () => {
-    expect(harnessConfig(project(null))).toBeNull();
+  it('is written even when the project has no config, so there is always a check on expect', () => {
+    expect(harnessConfig(project(null))).toBe('.simmer-harness/vitest.config.mts');
   });
 
   it('still finds the acceptance tests when the project narrows include', () => {
@@ -39,7 +39,6 @@ describe('the test harness config', () => {
     // Without the harness the project's config hides the test: the failure seen live.
     expect(vitest(dir, []).status).not.toBe(0);
     const h = harnessConfig(dir);
-    expect(h).not.toBeNull();
     const r = vitest(dir, [`--config=${h}`]);
     expect(r.stdout + r.stderr).toMatch(/1 passed/);
     expect(r.status).toBe(0);

@@ -191,3 +191,11 @@ These `package.json` fields make npm install packages the dependency gate never 
 ## 2026-12-29: `stop_before` applies to the Claude subscription only
 
 It was documented as stopping all new work but was never enforced. Its purpose is the user's own morning quota, which free API keys do not share, so free models keep going after it.
+
+## 2026-12-29: the test run belongs to Simmer, not to the project
+
+A red team pass got wrong code committed as passed in four ways: a vitest config that wrote its own results file, one that filtered out every test, a setup file that replaced `toBe`, and program code that did the same. This extends the 2026-12-14 rule that a project's config must not decide whether the frozen tests run. The harness config is now always used, from `.simmer-harness/`, and overrides every setting that selects or reports tests. A model-written config is accepted only if it declares settings with known plugins; anything the checker cannot read is refused, and the model is told why. This rejects some legitimate configs (inline Vite plugins, config that reads files), which costs an attempt and is the safer side to err on. It does not make the gate perfect, because the code and its tests share a process; `docs/threat-model.md` says so.
+
+## 2026-12-29: a package with no stated licence is refused
+
+Without a licence nobody has permission to use the code, so it parks the story like a copyleft package does. Provider addresses must also be `https://`, except on this machine, because the key is sent in a header.

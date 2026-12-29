@@ -1,6 +1,6 @@
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { BRAND, SHIPPED_REGISTRY } from '@simmer/core';
+import { BRAND, redactKeys, SHIPPED_REGISTRY } from '@simmer/core';
 import {
   channelsFrom,
   keysPresent,
@@ -162,28 +162,39 @@ async function loop(
         )?.title ?? '';
       const stage = view.attempt(d.story ?? '', title, d.model ?? '', d.rung ?? '', ticks);
       const key = d.key_env ? (process.env[d.key_env] ?? '') : '';
-      await runGenerate({
-        configDir: root,
-        stateDir: p.state,
-        workDir: p.work,
-        outDir: p.out,
-        key,
-        now,
-        env: { CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID },
-      });
-      stage('checking the patch');
-      const scratch = join(p.out, 'workspace');
-      cpSync(p.work, scratch, { recursive: true, filter: (src) => !src.endsWith('/node_modules') });
-      const prep = await runPrepare({ workDir: scratch, outDir: p.out, now });
-      if (prep.verdict === 'ok') stage('running the tests in the sandbox');
-      if (prep.verdict === 'ok')
-        runTest({
+      try {
+        await runGenerate({
           configDir: root,
           stateDir: p.state,
-          workDir: scratch,
+          workDir: p.work,
           outDir: p.out,
-          env: process.env,
+          key,
+          now,
+          env: { CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID },
         });
+        stage('checking the patch');
+        const scratch = join(p.out, 'workspace');
+        cpSync(p.work, scratch, {
+          recursive: true,
+          filter: (src) => !src.endsWith('/node_modules'),
+        });
+        const prep = await runPrepare({ workDir: scratch, outDir: p.out, now });
+        if (prep.verdict === 'ok') stage('running the tests in the sandbox');
+        if (prep.verdict === 'ok')
+          runTest({
+            configDir: root,
+            stateDir: p.state,
+            workDir: scratch,
+            outDir: p.out,
+            env: process.env,
+          });
+      } catch (e) {
+        // Publish sees what is missing and records it; the build goes on with the next step.
+        view.close();
+        warn(
+          `this step broke off: ${redactKeys((e as Error).message.split('\n')[0] ?? '', { knownSecrets: key ? [key] : [] })}`,
+        );
+      }
     }
     const r = await runPublish({
       configDir: root,
@@ -207,6 +218,11 @@ async function loop(
       filter: (src) => !src.includes(`${join(p.out, 'workspace')}`),
     });
     if (r.continue) continue;
+    if (d.kind === 'attempt' && r.wake && !opts.noWait) {
+      const until = Math.max(Date.parse(r.wake), Date.now() + 5_000);
+      await view.wait(until, r.summary, (t) => sleepUnlessStopped(t, root));
+      continue;
+    }
     const waitMs = d.until ? Date.parse(d.until) - Date.now() : Infinity;
     // A per-minute window refills in seconds: wait it out even with --no-wait.
     if (d.kind === 'sleep' && d.until && (!opts.noWait || waitMs <= 5 * 60_000)) {

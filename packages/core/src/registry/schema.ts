@@ -109,7 +109,16 @@ export const ProviderEntry = z
     name: z.string().min(1),
     kind: ProviderKind,
     compat: z.enum(['openai', 'anthropic', 'claude_code_cli']),
-    base_url: z.string().url().nullable().default(null),
+    /** HTTPS only: the key travels in a header. Plain HTTP is allowed to this machine. */
+    base_url: z
+      .string()
+      .url()
+      .refine(
+        (u) => /^https:\/\/|^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?:[:/]|$)/i.test(u),
+        'must start with https:// (http:// only for localhost)',
+      )
+      .nullable()
+      .default(null),
     /** Name of the secret / env var that holds the key. Never the key itself. */
     key_env: z
       .string()

@@ -25,7 +25,12 @@ export interface SandboxSpec {
 }
 
 /** Writable cache folders inside the otherwise read-only node_modules (created by prepare). */
-export const CACHE_DIRS = ['node_modules/.vite', 'node_modules/.cache'];
+export const CACHE_DIRS = ['node_modules/.vite', 'node_modules/.vite-temp', 'node_modules/.cache'];
+/** The frozen tests and the harness: read-only, so code under test cannot rewrite its own exam. */
+export const HARNESS_DIR = '.simmer-harness';
+export function protectedDirs(workspace: string): string[] {
+  return ['tests/acceptance', HARNESS_DIR].filter((d) => existsSync(join(workspace, d)));
+}
 export function cacheDirs(workspace: string): string[] {
   return CACHE_DIRS.filter((d) => existsSync(join(workspace, d)));
 }
@@ -77,6 +82,7 @@ export function dockerArgs(spec: SandboxSpec): string[] {
     '-v',
     `${s.workspace}/node_modules:/work/node_modules:ro`,
     ...cacheDirs(s.workspace).flatMap((d) => ['-v', `${s.workspace}/${d}:/work/${d}:rw`]),
+    ...protectedDirs(s.workspace).flatMap((d) => ['-v', `${s.workspace}/${d}:/work/${d}:ro`]),
     '-w',
     '/work',
     '-e',
@@ -187,6 +193,7 @@ export function namespaceReadOnly(workspace: string): string[] {
     const real = realpathSync(nm);
     out.add(real.startsWith(workspace + sep) ? nm : real);
   }
+  for (const d of protectedDirs(workspace)) out.add(join(workspace, d));
   return [...out].filter((p) => !p.includes(':'));
 }
 

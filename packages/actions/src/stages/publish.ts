@@ -73,6 +73,8 @@ export interface PublishResult {
   continue: boolean;
   committed: string | null;
   notified: string | null;
+  /** When the build should wake, if it is waiting. */
+  wake: string | null;
 }
 
 function scanArtifacts(outDir: string): string[] {
@@ -148,7 +150,13 @@ export async function runPublish(input: PublishInput): Promise<PublishResult> {
       body: 'A key-shaped string showed up in a build artifact. The run is stopped. Rotate the key and check the report.',
       urgency: 'high',
     });
-    return { summary: 'stopped: key scanner hit', continue: false, committed: sha, notified: n };
+    return {
+      summary: 'stopped: key scanner hit',
+      continue: false,
+      committed: sha,
+      notified: n,
+      wake: null,
+    };
   }
 
   let summary = decision.reason ?? decision.kind;
@@ -366,7 +374,7 @@ export async function runPublish(input: PublishInput): Promise<PublishResult> {
       }
     }
   }
-  return { summary, continue: cont, committed, notified };
+  return { summary, continue: cont, committed, notified, wake: state.next_wake };
 }
 
 async function sendOnce(

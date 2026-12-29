@@ -139,3 +139,17 @@ describe('embedded registry', () => {
     expect(SHIPPED_REGISTRY).toBe(shipped);
   });
 });
+
+describe('provider addresses', () => {
+  const at = (url: string) => () =>
+    parseRegistry(shipped.replace('https://api.groq.com/openai/v1', url));
+  it('must be https, because the key travels in a header', () => {
+    expect(at('http://evil.example/v1')).toThrow(/https/);
+    expect(at('http://localhost.evil.example/v1')).toThrow(/https/);
+    expect(at('file:///etc/passwd')).toThrow(/https/);
+  });
+  it('may be plain http on this machine', () => {
+    expect(at('http://localhost:11434/v1')).not.toThrow();
+    expect(at('http://127.0.0.1:8080/v1')).not.toThrow();
+  });
+});

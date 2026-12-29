@@ -66,3 +66,14 @@ describe('package gate', () => {
     ]);
   });
 });
+
+describe('licences', () => {
+  it('refuses copyleft names written out, and packages that state no licence', () => {
+    const l = (license: string | null) => gatePackage(dep('g'), { ...good, license }, now).ok;
+    expect(l('GNU General Public License v3')).toBe(false);
+    expect(l('UNLICENSED')).toBe(false);
+    expect(l(null)).toBe(false);
+    expect(l('Apache-2.0')).toBe(true);
+    expect(l('Unlicense')).toBe(true);
+  });
+});

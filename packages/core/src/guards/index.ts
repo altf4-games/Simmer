@@ -5,3 +5,5 @@ export * from './scoping.ts';
 export * from './stripe.ts';
 export * from './credits.ts';
 export * from './testQuality.ts';
+export * from './testGate.ts';
+export * from './secretFiles.ts';

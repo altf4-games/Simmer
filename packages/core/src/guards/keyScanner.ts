@@ -40,7 +40,7 @@ const PATTERNS: Pattern[] = [
   { kind: 'private_key', re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/g },
   { kind: 'claude_oauth', re: /sk-ant-oat[0-9]{2}-[A-Za-z0-9_-]{12,}/g },
   { kind: 'cloudflare_token', re: /\bcf[a-z]?_[A-Za-z0-9_-]{30,}\b/g },
-  { kind: 'jwt', re: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g },
+  { kind: 'jwt', re: /\beyJ[A-Za-z0-9_-]{10,1024}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g },
 ];
 
 function redact(s: string): string {
